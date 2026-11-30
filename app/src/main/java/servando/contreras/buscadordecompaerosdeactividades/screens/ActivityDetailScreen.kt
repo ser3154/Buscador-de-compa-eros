@@ -1,6 +1,7 @@
 package servando.contreras.buscadordecompaerosdeactividades.screens
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -9,7 +10,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
@@ -19,8 +19,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -28,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import servando.contreras.buscadordecompaerosdeactividades.R
 import servando.contreras.buscadordecompaerosdeactividades.componenets.*
 import servando.contreras.buscadordecompaerosdeactividades.data.ActivityItem
 import servando.contreras.buscadordecompaerosdeactividades.data.ParticipationState
@@ -44,13 +48,13 @@ fun ActivityDetailScreen(activityId: Int, onBack: () -> Unit) {
             .background(CoincideBackground)
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 24.dp, vertical = 12.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             BackButton(onClick = onBack)
             Spacer(Modifier.width(12.dp))
             Text(
-                "Detalle de actividad", fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                "Detalle de actividad", fontSize = 16.sp, fontWeight = FontWeight.Bold,
                 color = CoincideDark, modifier = Modifier.weight(1f)
             )
             Text("coincide.", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = CoincideTeal)
@@ -72,14 +76,15 @@ private fun ActivityDetailContent(activity: ActivityItem, onBack: () -> Unit) {
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showBiometric by remember { mutableStateOf(false) }
 
-    ActivityImage(activity.imageRes)
+    val imageRes = activity.imageRes ?: if (activity.id == 2) R.drawable.profile_cafe_apuntes else null
+    ActivityImage(imageRes, activity.title)
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        CategoryChip(if (activity.isPublic) "Pública" else "Privada")
+        PublicVisibilityTag(isPublic = activity.isPublic)
         CategoryChip(activity.category)
     }
     Spacer(Modifier.height(12.dp))
-    Text(activity.title, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+    Text(activity.title, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
     Spacer(Modifier.height(4.dp))
     Text("${activity.date} · ${activity.time}", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = CoincideTeal)
     Spacer(Modifier.height(14.dp))
@@ -94,60 +99,28 @@ private fun ActivityDetailContent(activity: ActivityItem, onBack: () -> Unit) {
     Spacer(Modifier.height(16.dp))
     Box(Modifier.fillMaxWidth().height(1.dp).background(CoincideBorder))
     Spacer(Modifier.height(16.dp))
-    Text("Sobre el plan", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+    Text("Un paseo, muchas coincidencias.", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
     Spacer(Modifier.height(8.dp))
     Text(activity.description, fontSize = 13.sp, lineHeight = 20.sp, color = CoincideDark)
     Spacer(Modifier.height(16.dp))
-    InfoCard(Icons.Default.DateRange, "Cuándo nos vemos", "${activity.date} · ${activity.time}")
-    Spacer(Modifier.height(10.dp))
-    InfoCard(Icons.Default.Place, "Punto de encuentro", "${activity.place} · ${activity.distance}")
-    Spacer(Modifier.height(10.dp))
-    InfoCard(Icons.Default.Info, "Precio aproximado", activity.priceRange)
-    Spacer(Modifier.height(10.dp))
-    InfoCard(
-        Icons.Default.Person, "Participantes",
-        "${activity.confirmed.size} de ${activity.maxParticipants} lugares ocupados"
-    )
-    Spacer(Modifier.height(10.dp))
-    InfoCard(
-        Icons.Default.Check, "Como unirse",
-        if (activity.requiresApproval) "Requiere aceptacion del organizador" else "Union directa"
-    )
-
-    Spacer(Modifier.height(20.dp))
-    Text(
-        "Participantes confirmados (${activity.confirmed.size}/${activity.maxParticipants})",
-        fontSize = 17.sp, fontWeight = FontWeight.Bold, color = CoincideDark
-    )
-    Spacer(Modifier.height(10.dp))
-    if (activity.confirmed.isEmpty()) {
-        Text("Aun no hay confirmados", fontSize = 12.sp, color = CoincideHint)
-    } else {
-        activity.confirmed.forEach { name ->
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
-                Avatar(name, size = 32.dp)
-                Spacer(Modifier.width(10.dp))
-                Text(name, fontSize = 13.sp, color = CoincideDark)
-            }
-        }
-    }
+    ActivityDetailsCard(activity)
 
     Spacer(Modifier.height(20.dp))
     when (participation) {
         ParticipationState.VISITOR -> PrimaryButton(
-            if (activity.requiresApproval) "Solicitar unirme" else "Unirme a la actividad",
+            if (activity.requiresApproval) "Solicitar unirme" else "Unirme",
             onClick = {
                 participation = if (activity.requiresApproval) ParticipationState.PENDING
                 else ParticipationState.PARTICIPANT
             }
         )
         ParticipationState.PENDING -> {
-            InfoBanner("Solicitud enviada", "El organizador revisara tu solicitud")
+            InfoBanner("Solicitud enviada", "El organizador revisará tu solicitud")
             Spacer(Modifier.height(12.dp))
             OutlineButton("Cancelar solicitud", onClick = { participation = ParticipationState.VISITOR })
         }
         ParticipationState.PARTICIPANT -> {
-            InfoBanner("¡Ya formas parte del plan!", "Tu lugar esta confirmado")
+            InfoBanner("¡Ya formas parte del plan!", "Tu lugar está confirmado")
             Spacer(Modifier.height(12.dp))
             OutlineButton("Abandonar actividad", onClick = { participation = ParticipationState.VISITOR })
         }
@@ -163,7 +136,7 @@ private fun ActivityDetailContent(activity: ActivityItem, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             title = { Text("¿Eliminar actividad?") },
-            text = { Text("Esta accion no se puede deshacer") },
+            text = { Text("Esta acción no se puede deshacer.") },
             confirmButton = {
                 TextButton(
                     onClick = { showDeleteDialog = false; showBiometric = true },
@@ -200,17 +173,17 @@ private fun ActivityDetailContent(activity: ActivityItem, onBack: () -> Unit) {
 }
 
 @Composable
-private fun ActivityImage(imageRes: Int?) {
+private fun ActivityImage(imageRes: Int?, activityTitle: String) {
     val shape = RoundedCornerShape(14.dp)
     if (imageRes != null) {
         Image(
-            painter = painterResource(imageRes), contentDescription = null,
+            painter = painterResource(imageRes), contentDescription = "Imagen de la actividad $activityTitle",
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth().height(190.dp).clip(shape)
+            modifier = Modifier.fillMaxWidth().height(180.dp).clip(shape)
         )
     } else {
         Box(
-            modifier = Modifier.fillMaxWidth().height(190.dp).clip(shape)
+            modifier = Modifier.fillMaxWidth().height(180.dp).clip(shape)
                 .background(Brush.linearGradient(listOf(Color(0xFF8D6E63), Color(0xFFD7B98E))))
         )
     }
@@ -219,30 +192,64 @@ private fun ActivityImage(imageRes: Int?) {
 @Composable
 private fun Avatar(name: String, size: Dp = 38.dp) {
     val initials = name.split(" ").mapNotNull { it.firstOrNull()?.uppercase() }.take(2).joinToString("")
-    Box(
-        modifier = Modifier.size(size).clip(CircleShape).background(CoincideSoft),
+    Box(modifier = Modifier.size(size).clip(CircleShape).background(CoincideSoft),
         contentAlignment = Alignment.Center
-    ) {
-        Text(initials, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = CoincideTeal)
+    ) { Text(initials, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = CoincideTeal)
     }
 }
 
 @Composable
-private fun InfoCard(icon: ImageVector, label: String, value: String) {
+private fun ActivityDetailsCard(activity: ActivityItem) {
     val shape = RoundedCornerShape(12.dp)
-    Row(
+    Column(
         modifier = Modifier.fillMaxWidth()
-            .background(Color.White, shape)
+            .background(MaterialTheme.colorScheme.surface, shape)
             .border(1.dp, CoincideBorder, shape)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        ActivityInfoRow(Icons.Default.DateRange, "Cuándo nos vemos", "${activity.date} · ${activity.time}")
+        ActivityInfoRow(Icons.Default.Place, "Punto de encuentro", "${activity.place} · ${activity.distance}")
+        ActivityInfoRow(Icons.Default.Info, "Costo aproximado por persona", activity.priceRange)
+        ActivityInfoRow(Icons.Default.Person,
+            "Participación",
+            "${activity.confirmed.size} de ${activity.maxParticipants} participantes"
+        )
+    }
+}
+
+@Composable
+private fun ActivityInfoRow(icon: ImageVector, label: String, value: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, contentDescription = null, tint = CoincideTeal, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
-        Column {
-            Text(label, fontSize = 11.sp, color = CoincideHint)
+        Spacer(Modifier.width(12.dp))
+        Column { Text(label, fontSize = 11.sp, color = CoincideHint)
             Text(value, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = CoincideDark)
         }
+    }
+}
+
+@Composable
+private fun PublicVisibilityTag(isPublic: Boolean) {
+    val color = CoincideTeal
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Canvas(Modifier.size(18.dp)) {
+            val stroke = Stroke(width = 1.5.dp.toPx())
+            drawCircle(color, style = stroke)
+            drawOval(
+                color,
+                topLeft = Offset(size.width * 0.32f, 0f),
+                size = Size(size.width * 0.36f, size.height),
+                style = stroke
+            )
+            drawLine(
+                color,
+                start = Offset(1.dp.toPx(), size.height / 2f),
+                end = Offset(size.width - 1.dp.toPx(), size.height / 2f),
+                strokeWidth = 1.5.dp.toPx()
+            )
+        }
+        Text(if (isPublic) "Pública" else "Privada", fontSize = 12.sp, color = color)
     }
 }
 
