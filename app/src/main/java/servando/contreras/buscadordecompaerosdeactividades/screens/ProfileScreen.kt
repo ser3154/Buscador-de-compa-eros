@@ -335,7 +335,7 @@ private fun ProfileTabItem(label: String, icon: Painter, selected: Boolean, modi
 
 @Composable
 private fun UpcomingTab(onCalendar: () -> Unit) {
-    val plan = SampleData.plans.first()
+    val plan = SampleData.activities.first()
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Próximas actividades", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
