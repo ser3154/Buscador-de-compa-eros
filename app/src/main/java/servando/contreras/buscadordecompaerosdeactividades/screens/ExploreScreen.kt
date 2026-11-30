@@ -24,6 +24,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import servando.contreras.buscadordecompaerosdeactividades.R
 import servando.contreras.buscadordecompaerosdeactividades.componenets.CategoryChip
 import servando.contreras.buscadordecompaerosdeactividades.data.ActivityItem
 import servando.contreras.buscadordecompaerosdeactividades.data.SampleData
@@ -38,6 +39,11 @@ fun ExploreScreen(onNewActivity: () -> Unit, onActivityClick: (Int) -> Unit){
 
     val categories = SampleData.filterCategories
     val activities = SampleData.activities
+    val filteredActivities = activities.filter { activity ->
+        (selectedCategory == "Todo" || activity.category == selectedCategory) &&
+            activity.title.contains(search.trim(), ignoreCase = true)
+    }
+
     Scaffold(
         containerColor = CoincideBackground,
         floatingActionButton = {
@@ -56,8 +62,9 @@ fun ExploreScreen(onNewActivity: () -> Unit, onActivityClick: (Int) -> Unit){
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = 24.dp, vertical = 12.dp)
         ) {
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -89,7 +96,8 @@ fun ExploreScreen(onNewActivity: () -> Unit, onActivityClick: (Int) -> Unit){
             }
 
             Spacer(Modifier.height(14.dp))
-            Text("Hay un plan contigo.", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+            Text("Hay un plan contigo.", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+            
             Spacer(Modifier.height(14.dp))
 
             OutlinedTextField(
@@ -135,12 +143,20 @@ fun ExploreScreen(onNewActivity: () -> Unit, onActivityClick: (Int) -> Unit){
             Spacer(Modifier.height(20.dp))
             Text("Cerca de ti", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
             Spacer(Modifier.height(2.dp))
-            Text("${activities.size} planes · por cercanía", fontSize = 11.sp, color = CoincideHint)
+            Text(
+                "${filteredActivities.size} ${if (filteredActivities.size == 1) "plan" else "planes"} · por cercanía",
+                fontSize = 11.sp,
+                color = CoincideHint
+            )
             Spacer(Modifier.height(12.dp))
 
-            activities.forEach { activity ->
-                ActivityCard(activity, onClick = { onActivityClick(activity.id) } )
-                Spacer(Modifier.height(14.dp))
+            if (filteredActivities.isEmpty()) {
+                Text("No encontramos actividades con esos filtros.", fontSize = 13.sp, color = CoincideHint)
+            } else {
+                filteredActivities.forEach { activity ->
+                    ActivityCard(activity, onClick = { onActivityClick(activity.id) })
+                    Spacer(Modifier.height(14.dp))
+                }
             }
 
             Spacer(Modifier.height(60.dp))
@@ -151,6 +167,7 @@ fun ExploreScreen(onNewActivity: () -> Unit, onActivityClick: (Int) -> Unit){
 @Composable
 private fun ActivityCard(activity: ActivityItem, onClick: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
+    val imageRes = activity.imageRes ?: if (activity.id == 2) R.drawable.profile_cafe_apuntes else null
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -160,10 +177,10 @@ private fun ActivityCard(activity: ActivityItem, onClick: () -> Unit) {
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, CoincideBorder, shape)
     ) {
-        if (activity.imageRes != null) {
+        if (imageRes != null) {
             Image(
-                painter = painterResource(activity.imageRes),
-                contentDescription = null,
+                painter = painterResource(imageRes),
+                contentDescription = "Personas realizando la actividad ${activity.title}",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -178,7 +195,7 @@ private fun ActivityCard(activity: ActivityItem, onClick: () -> Unit) {
             )
         }
 
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             CategoryChip(activity.category)
             Spacer(Modifier.height(10.dp))
             Text("${activity.date} · ${activity.time}", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = CoincideTeal)
