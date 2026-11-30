@@ -62,7 +62,9 @@ fun SettingsScreen(
     var confirmLogout by rememberSaveable { mutableStateOf(false) }
 
     val nameValid = name.isNotBlank()
+    val usernameValid = username.trim().removePrefix("@").isNotBlank()
     val emailValid = Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
+    val cityValid = city.isNotBlank()
     val photo = rememberProfilePhoto(photoUri)
 
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
@@ -117,17 +119,14 @@ fun SettingsScreen(
             }
 
             Text("Tu perfil", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
-            CoincideTextField(
-                "Nombre completo", name, { name = it },
-                helper = if (showErrors && !nameValid) "Escribe tu nombre." else null
-            )
+            CoincideTextField("Nombre completo", name, { name = it })
+            if (showErrors && !nameValid) SettingsFieldError("Escribe tu nombre.")
             CoincideTextField("Nombre de usuario", username, { username = it.replace(" ", "") })
-            CoincideTextField(
-                "Correo electrónico", email, { email = it },
-                keyboardType = KeyboardType.Email,
-                helper = if (showErrors && !emailValid) "Escribe un correo válido." else null
-            )
+            if (showErrors && !usernameValid) SettingsFieldError("Escribe un nombre de usuario.")
+            CoincideTextField("Correo electrónico", email, { email = it }, keyboardType = KeyboardType.Email)
+            if (showErrors && !emailValid) SettingsFieldError("Escribe un correo válido.")
             CoincideTextField("Ciudad", city, { city = it })
+            if (showErrors && !cityValid) SettingsFieldError("Escribe tu ciudad.")
             CoincideTextArea("Biografía o descripción", bio, { bio = it }, helper = "Cuenta qué planes te gustan.")
 
             HorizontalDivider(color = PlanningColors.border)
@@ -152,7 +151,7 @@ fun SettingsScreen(
                 Switch(checked = biometricEnabled, onCheckedChange = null)
             }
             PlanningAction("Guardar cambios", {
-                if (!nameValid || !emailValid) {
+                if (!nameValid || !usernameValid || !emailValid || !cityValid) {
                     showErrors = true
                 } else {
                     onSave(
@@ -182,6 +181,11 @@ fun SettingsScreen(
             dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text("Cancelar") } }
         )
     }
+}
+
+@Composable
+private fun SettingsFieldError(message: String) {
+    Text(message, fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
 }
 
 @Preview(showBackground = true, widthDp = 402, heightDp = 1500)
