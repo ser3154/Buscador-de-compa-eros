@@ -97,7 +97,7 @@ fun ExploreScreen(onNewActivity: () -> Unit, onActivityClick: (Int) -> Unit){
 
             Spacer(Modifier.height(14.dp))
             Text("Hay un plan contigo.", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
-            
+
             Spacer(Modifier.height(14.dp))
 
             OutlinedTextField(
