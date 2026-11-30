@@ -75,7 +75,6 @@ fun ProfileScreen(
     onNewActivity: () -> Unit,
     onUnavailable: (String) -> Unit
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val photo = rememberProfilePhoto(profile.photoUri)
     val tabsRequester = remember { BringIntoViewRequester() }
@@ -98,98 +97,76 @@ fun ProfileScreen(
         containerColor = PlanningColors.background,
         topBar = {
             Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 24.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        profile.username, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
-                    Text("coincide.", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PlanningColors.teal)
-                }
-                IconButton(onClick = onNewActivity) {
-                    Icon(Icons.Outlined.Add, "Nueva actividad", tint = PlanningColors.ink)
-                }
-                IconButton(onClick = onSettings) {
-                    Icon(Icons.Outlined.Menu, "Configuración", tint = PlanningColors.ink)
-                }
+                Text("Mi perfil", Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
+                Text("coincide.", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = PlanningColors.teal)
             }
         }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
-            // Avatar con aro de historia + contadores
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                StoryAvatar(profile.initials, photo, onClick = onEditProfile)
-                Spacer(Modifier.width(12.dp))
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    ProfileCount("${history.size}", "actividades") { openTab(ProfileTab.HISTORY) }
-                    ProfileCount("${history.count { it.organized }}", "organizadas") { openTab(ProfileTab.ORGANIZED) }
-                    ProfileCount("${profile.friends}", "amigos") { onUnavailable("Mi círculo") }
-                }
-            }
-
-            // Nombre, ciudad, biografía e intereses
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(profile.fullName, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
-                Text(profile.city, fontSize = 13.sp, color = PlanningColors.muted)
-                if (profile.bio.isNotBlank()) {
-                    Text(profile.bio, fontSize = 14.sp, lineHeight = 20.sp, color = PlanningColors.ink)
-                }
-                Spacer(Modifier.height(6.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    profile.interests.forEach { PlanningBadge(it) }
-                }
-            }
-
-            // Botones como en Instagram: Editar perfil · Ver perfil público · Compartir
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+        Column(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 12.dp)
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, PlanningColors.border)
             ) {
-                CompactButton("Editar perfil", onEditProfile, filled = true, modifier = Modifier.weight(1f))
-                CompactButton("Ver perfil público", { showPublicProfile = true }, filled = false, modifier = Modifier.weight(1f))
-                Surface(
-                    onClick = {
-                        shareText(
-                            context,
-                            "Mira el perfil de ${profile.fullName} (@${profile.username}) en Coincide.",
-                            "Compartir perfil"
-                        )
-                    },
-                    modifier = Modifier.size(40.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    color = PlanningColors.soft
+                Column(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.Share, "Compartir perfil", Modifier.size(18.dp), tint = PlanningColors.teal)
+                    ProfileAvatar(profile.initials, photo, 76.dp)
+                    Text(profile.fullName, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink, textAlign = TextAlign.Center)
+                    Text("@${profile.username} · ${profile.city}", fontSize = 12.sp, color = PlanningColors.muted, textAlign = TextAlign.Center)
+                    if (profile.bio.isNotBlank()) {
+                        Text(profile.bio, fontSize = 14.sp, lineHeight = 20.sp, color = PlanningColors.ink, textAlign = TextAlign.Center)
                     }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.Center,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        profile.interests.forEach { PlanningBadge(it) }
+                    }
+                    HorizontalDivider(color = PlanningColors.border)
+                    Text(
+                        "${history.size} actividades  ·  ${history.count { it.organized }} organizadas  ·  ${profile.friends} amigos",
+                        fontSize = 12.sp,
+                        color = PlanningColors.ink,
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
 
-            // «Solo para ti» como historias destacadas
-            Row(
-                Modifier.padding(start = 16.dp, top = 20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            Spacer(Modifier.height(16.dp))
+            CompactButton("Editar perfil", onEditProfile, filled = true, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(10.dp))
+            CompactButton("Ver mi perfil público", { showPublicProfile = true }, filled = false, modifier = Modifier.fillMaxWidth())
+
+            Spacer(Modifier.height(16.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, PlanningColors.border)
             ) {
-                Icon(Icons.Outlined.Lock, null, Modifier.size(12.dp), tint = PlanningColors.muted)
-                Text("Solo para ti", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = PlanningColors.muted)
-            }
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Highlight("Mi círculo", rememberVectorPainter(Icons.Outlined.Person), badge = profile.pendingFriendRequests) {
-                    onUnavailable("Mi círculo · ${profile.friends} amigos · ${profile.pendingFriendRequests} solicitudes")
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Solo para ti", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
+                    ProfileQuickAction("Mi círculo · ${profile.friends} amigos · ${profile.pendingFriendRequests} solicitudes") {
+                        onUnavailable("Mi círculo · ${profile.friends} amigos · ${profile.pendingFriendRequests} solicitudes")
+                    }
+                    ProfileQuickAction("Historial") { openTab(ProfileTab.HISTORY) }
+                    ProfileQuickAction("Estadísticas", onStatistics)
+                    ProfileQuickAction("Ajustes", onSettings)
+                    ProfileQuickAction("Nueva actividad", onNewActivity)
                 }
-                Highlight("Historial", rememberVectorPainter(Icons.AutoMirrored.Outlined.List)) { openTab(ProfileTab.HISTORY) }
-                Highlight("Estadísticas", painterResource(R.drawable.stats_trending_up), onClick = onStatistics)
-                Highlight("Ajustes", rememberVectorPainter(Icons.Outlined.Settings), onClick = onSettings)
-                Highlight("Nueva", rememberVectorPainter(Icons.Outlined.Add), dashed = true, onClick = onNewActivity)
             }
 
-            // Pestañas
+            Spacer(Modifier.height(16.dp))
             Column(Modifier.bringIntoViewRequester(tabsRequester)) {
                 Row(Modifier.fillMaxWidth()) {
                     ProfileTab.entries.forEach { item ->
@@ -277,15 +254,33 @@ private fun CompactButton(text: String, onClick: () -> Unit, filled: Boolean, mo
     val padding = PaddingValues(horizontal = 8.dp)
     if (filled) {
         Button(
-            onClick, modifier.height(40.dp), shape = shape, contentPadding = padding,
+            onClick, modifier.height(48.dp), shape = shape, contentPadding = padding,
             colors = ButtonDefaults.buttonColors(containerColor = PlanningColors.soft, contentColor = PlanningColors.teal)
         ) { Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
     } else {
         OutlinedButton(
-            onClick, modifier.height(40.dp), shape = shape, contentPadding = padding,
+            onClick, modifier.height(48.dp), shape = shape, contentPadding = padding,
             border = BorderStroke(1.dp, PlanningColors.border),
             colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = PlanningColors.teal)
         ) { Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+    }
+}
+
+@Composable
+private fun ProfileQuickAction(text: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, PlanningColors.border)
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(text, fontSize = 13.sp, color = PlanningColors.teal, textAlign = TextAlign.Center)
+        }
     }
 }
 
