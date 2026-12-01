@@ -28,17 +28,22 @@ import servando.contreras.buscadordecompaerosdeactividades.R
 import servando.contreras.buscadordecompaerosdeactividades.componenets.CategoryChip
 import servando.contreras.buscadordecompaerosdeactividades.data.ActivityItem
 import servando.contreras.buscadordecompaerosdeactividades.data.SampleData
+import servando.contreras.buscadordecompaerosdeactividades.data.initialsOf
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.*
 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ExploreScreen(onNewActivity: () -> Unit, onActivityClick: (Int) -> Unit){
+fun ExploreScreen(
+    activities: List<ActivityItem>,
+    userName: String,
+    onNewActivity: () -> Unit,
+    onActivityClick: (Int) -> Unit
+){
     var search by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Todo") }
 
     val categories = SampleData.filterCategories
-    val activities = SampleData.activities
     val filteredActivities = activities.filter { activity ->
         (selectedCategory == "Todo" || activity.category == selectedCategory) &&
             activity.title.contains(search.trim(), ignoreCase = true)
@@ -81,8 +86,8 @@ fun ExploreScreen(onNewActivity: () -> Unit, onActivityClick: (Int) -> Unit){
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("Hola, Lucía", fontSize = 11.sp, color = CoincideHint)
-                    Text("Madrid, España", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+                    Text("Hola, ${userName.substringBefore(" ")}", fontSize = 11.sp, color = CoincideHint)
+                    Text(initialsOf(userName).ifEmpty { "?" }, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = CoincideTeal)
                 }
                 Box(
                     modifier = Modifier

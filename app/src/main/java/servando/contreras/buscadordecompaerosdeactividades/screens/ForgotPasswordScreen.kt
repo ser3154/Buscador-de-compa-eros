@@ -1,9 +1,11 @@
 package servando.contreras.buscadordecompaerosdeactividades.screens
 
+import android.util.Patterns
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -24,10 +26,13 @@ import servando.contreras.buscadordecompaerosdeactividades.ui.theme.CoincideHint
 @Composable
 fun ForgotPasswordScreen(
     onBack: () -> Unit,
-    onSend: () -> Unit
+    error: String? = null,
+    onSend: (email: String, newPassword: String) -> Unit
 ) {
     var email by remember { mutableStateOf("") }
-
+    var newPassword by remember { mutableStateOf("") }
+    var submitted by remember { mutableStateOf(false) }
+    val validEmail = Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -46,17 +51,11 @@ fun ForgotPasswordScreen(
         Text("¿Olvidaste tu contraseña?", fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
         Spacer(Modifier.height(8.dp))
         Text(
-            "No pasa nada. Escribe tu correo y te enviaremos un enlace para crear una nueva.",
+            "No pasa nada. Escribe tu correo y la nueva contraseña que quieres usar.",
             fontSize = 12.sp, color = CoincideHint
         )
         Spacer(Modifier.height(16.dp))
 
-        InfoBanner(
-            title = "Revisa tu bandeja de entrada",
-            subtitle = "Si no lo ves, mira también en spam."
-        )
-
-        Spacer(Modifier.height(20.dp))
         CoincideTextField(
             label = "Correo electrónico",
             value = email,
@@ -64,8 +63,34 @@ fun ForgotPasswordScreen(
             placeholder = "hola@tucorreo.com",
             keyboardType = KeyboardType.Email
         )
+        if (submitted && !validEmail) {
+            Text("Introduce un correo electrónico válido.", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+        }
+        Spacer(Modifier.height(12.dp))
+        CoincideTextField(
+            label = "Nueva contraseña",
+            value = newPassword,
+            onValueChange = { newPassword = it },
+            placeholder = "Crea una contraseña",
+            isPassword = true
+        )
+        if (submitted && newPassword.isBlank()) {
+            Text("Escribe la nueva contraseña.", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+        }
+        if (error != null) {
+            Text(error, fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+        }
         Spacer(Modifier.height(20.dp))
-        PrimaryButton("Enviar enlace", onClick = onSend)
+        PrimaryButton("Cambiar contraseña", onClick = {
+            submitted = true
+            if (validEmail && newPassword.isNotBlank()) onSend(email.trim(), newPassword)
+        })
+
+        Spacer(Modifier.height(20.dp))
+        PrimaryButton("Cambiar contraseña", onClick = {
+            submitted = true
+            if (validEmail && newPassword.isNotBlank()) onSend(email.trim(), newPassword)
+        })
         Spacer(Modifier.height(12.dp))
         OutlineButton("Volver a iniciar sesión", onClick = onBack)
     }

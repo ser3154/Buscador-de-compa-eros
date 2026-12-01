@@ -36,7 +36,8 @@ import servando.contreras.buscadordecompaerosdeactividades.ui.theme.CoincideTeal
 
 @Composable
 fun LoginScreen(
-    onLogin: () -> Unit,
+    onLogin: (email: String, password: String) -> Unit,
+    loginError: String? = null,
     onForgotPassword: () -> Unit,
     onBiometric: () -> Unit,
     onRegister: () -> Unit
@@ -104,6 +105,11 @@ fun LoginScreen(
             Spacer(Modifier.height(4.dp))
             Text(passwordError, fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
         }
+        if (loginError != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(loginError, fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+        }
+
         Spacer(Modifier.height(12.dp))
         OutlinedButton(
             onClick = onForgotPassword,
@@ -122,7 +128,7 @@ fun LoginScreen(
             loginAttempted = true
             val validEmail = email.isNotBlank() && Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
             if (validEmail && password.isNotBlank()) {
-                onLogin()
+                onLogin(email.trim(), password)
             }
         })
 

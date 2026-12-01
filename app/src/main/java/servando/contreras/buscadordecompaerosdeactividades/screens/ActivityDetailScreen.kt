@@ -39,8 +39,7 @@ import servando.contreras.buscadordecompaerosdeactividades.data.SampleData
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.*
 
 @Composable
-fun ActivityDetailScreen(activityId: Int, onBack: () -> Unit) {
-    val activity = SampleData.activities.firstOrNull { it.id == activityId }
+fun ActivityDetailScreen(activity: ActivityItem?, onBack: () -> Unit) {
 
     Column(
         modifier = Modifier

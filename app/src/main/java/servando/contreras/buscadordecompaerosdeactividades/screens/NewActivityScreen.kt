@@ -1,5 +1,19 @@
 package servando.contreras.buscadordecompaerosdeactividades.screens
 
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.saveable.rememberSaveable
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneOffset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -14,47 +28,104 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import servando.contreras.buscadordecompaerosdeactividades.componenets.*
+import servando.contreras.buscadordecompaerosdeactividades.data.CoincidePickerField
 import servando.contreras.buscadordecompaerosdeactividades.data.SampleData
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.*
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
 
-private val activityDateTimeFormatter = DateTimeFormatter
-    .ofPattern("dd/MM/uuuu'-'HH:mm")
-    .withResolverStyle(ResolverStyle.STRICT)
+private val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun NewActivityScreen(
     onBack: () -> Unit,
-    onPublish: () -> Unit
+    onPublish: (title: String, category: String, description: String, dateTime: LocalDateTime, place: String) -> Unit
 ) {
     var name by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
-    var dateTime by remember { mutableStateOf("") }
     var place by remember { mutableStateOf("") }
     var submitted by remember { mutableStateOf(false) }
+    var dateEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    var minutesOfDay by rememberSaveable { mutableStateOf<Int?>(null) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
+
+    val selectedDate = dateEpochDay?.let { LocalDate.ofEpochDay(it) }
+    val minutes = minutesOfDay
+    val selectedDateTime = if (selectedDate != null && minutes != null)
+        LocalDateTime.of(selectedDate, LocalTime.of(minutes / 60, minutes % 60)) else null
+
+    val dateError = if (submitted && selectedDate == null) "Elige la fecha." else null
+    val timeError = when {
+        !submitted -> null
+        minutes == null -> "Elige la hora."
+        selectedDateTime != null && selectedDateTime.isBefore(LocalDateTime.now()) ->
+            "Elige una fecha y hora futuras."
+        else -> null
+    }
 
     val categories = SampleData.activityCategories
-    val parsedDateTime = runCatching {
-        LocalDateTime.parse(dateTime.replace(" ", ""), activityDateTimeFormatter)
-    }.getOrNull()
 
     val nameError = if (submitted && name.isBlank()) "Escribe el nombre de la actividad." else null
     val categoryError = if (submitted && category.isBlank()) "Selecciona una categoría." else null
     val descriptionError = if (submitted && description.isBlank()) "Describe la actividad." else null
 
-    val dateTimeError = when {
-        !submitted -> null
-        dateTime.isBlank() -> "Indica la fecha y la hora."
-        parsedDateTime == null -> "Usa el formato dd / MM / aaaa-HH:mm."
-        parsedDateTime.isBefore(LocalDateTime.now()) -> "Elige una fecha y hora futuras."
-        else -> null
-    }
+
 
     val placeError = if (submitted && place.isBlank()) "Indica el lugar de encuentro." else null
+
+    if (showDatePicker) {
+        val todayUtc = LocalDate.now().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = selectedDate?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
+            yearRange = LocalDate.now().year..(LocalDate.now().year + 2),
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis >= todayUtc
+                override fun isSelectableYear(year: Int) = year >= LocalDate.now().year
+            }
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let {
+                        dateEpochDay = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
+                    }
+                    showDatePicker = false
+                }) { Text("Aceptar") }
+            },
+            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancelar") } }
+        ) { DatePicker(state = pickerState) }
+    }
+
+    if (showTimePicker) {
+        val startMinutes = minutes ?: (10 * 60)
+        val timeState = rememberTimePickerState(
+            initialHour = startMinutes / 60,
+            initialMinute = startMinutes % 60,
+            is24Hour = true
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text("Hora de la actividad") },
+            text = {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    TimePicker(state = timeState)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    minutesOfDay = timeState.hour * 60 + timeState.minute
+                    showTimePicker = false
+                }) { Text("Aceptar") }
+            },
+            dismissButton = { TextButton(onClick = { showTimePicker = false }) { Text("Cancelar") } }
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -156,13 +227,27 @@ fun NewActivityScreen(
         Text("Cuándo nos vemos", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
         Spacer(Modifier.height(12.dp))
 
-        CoincideTextField(
-            label = "Fecha y hora",
-            value = dateTime,
-            onValueChange = { dateTime = it },
-            placeholder = "24 / 10 / 2026 · 10:00"
-        )
-        if (dateTimeError != null) ValidationError(dateTimeError)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.weight(1f)) {
+                CoincidePickerField(
+                    label = "Fecha",
+                    value = selectedDate?.format(dateFormatter).orEmpty(),
+                    placeholder = "Elige el día",
+                    onClick = { showDatePicker = true }
+                )
+            }
+            Box(Modifier.weight(1f)) {
+                CoincidePickerField(
+                    label = "Hora",
+                    value = minutes?.let { LocalTime.of(it / 60, it % 60).format(timeFormatter) }.orEmpty(),
+                    placeholder = "Elige la hora",
+                    onClick = { showTimePicker = true }
+                )
+            }
+        }
+        if (dateError != null) ValidationError(dateError)
+        if (timeError != null) ValidationError(timeError)
+
         Spacer(Modifier.height(12.dp))
         CoincideTextField(
             label = "Lugar",
@@ -176,8 +261,9 @@ fun NewActivityScreen(
         PrimaryButton("Publicar actividad", onClick = {
             submitted = true
             if (name.isNotBlank() && category.isNotBlank() && description.isNotBlank() &&
-                parsedDateTime != null && !parsedDateTime.isBefore(LocalDateTime.now()) && place.isNotBlank()
-            ) {onPublish()
+                selectedDateTime != null && !selectedDateTime.isBefore(LocalDateTime.now()) && place.isNotBlank()
+            ) {
+                onPublish(name.trim(), category, description.trim(), selectedDateTime, place.trim())
             }
         })
         Spacer(Modifier.height(16.dp))
