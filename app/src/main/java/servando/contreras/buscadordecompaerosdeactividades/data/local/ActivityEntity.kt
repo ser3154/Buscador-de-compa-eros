@@ -22,7 +22,8 @@ data class ActivityEntity(
     val maxParticipants: Int = 8,
     val confirmed: String = "",
     val participation: String = ParticipationState.VISITOR.name,
-    val creatorId: Int? = null
+    val creatorId: Int? = null,
+    @androidx.room.ColumnInfo(defaultValue = "0") val requiresApproval: Boolean = false
 )
 
 private val dateFormatter = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.forLanguageTag("es-ES"))
@@ -42,6 +43,7 @@ fun ActivityEntity.toItem(): ActivityItem {
         organizerName = organizerName,
         maxParticipants = maxParticipants,
         confirmed = confirmed.split("|").filter { it.isNotBlank() },
+        requiresApproval = requiresApproval,
         participation = ParticipationState.valueOf(participation)
     )
 }

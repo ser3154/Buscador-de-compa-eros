@@ -24,7 +24,7 @@ object SeedData {
             dateTimeMillis = at(2026, 10, 17, 16, 30),
             place = "Café La Bicicleta, Malasaña", distance = "0.8 km",
             organizerName = "Andrea López", maxParticipants = 6,
-            participation = ParticipationState.PENDING.name
+            requiresApproval = true, participation = ParticipationState.PENDING.name
         ),
         ActivityEntity(
             id = 3, title = "Kilómetros y buena compañía", category = "Deporte",
