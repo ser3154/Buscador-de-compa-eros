@@ -67,7 +67,6 @@ fun ActivityDetailScreen(activity: ActivityItem?, onBack: () -> Unit) {
         }
     }
 }
-
 @Composable
 private fun ActivityDetailContent(activity: ActivityItem, onBack: () -> Unit) {
 
