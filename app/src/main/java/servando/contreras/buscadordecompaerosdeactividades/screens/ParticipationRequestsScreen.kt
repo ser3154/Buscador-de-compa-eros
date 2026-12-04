@@ -33,33 +33,33 @@ fun ParticipationRequestsScreen(
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Text("Una vuelta al Retiro, sin prisa", color = PlanningColors.ink, fontSize = 25.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
-            Text("Sáb. 24 oct. · 10:00", color = PlanningColors.teal, fontSize = 13.sp)
+            Text("Sáb. 24 oct. · 10:00", color = PlanningColors.teal, fontSize = 16.sp)
             PlanningBadge("$participants de 8 participantes · ${8 - participants} cupos")
-            Text("Revisa quién quiere compartir el plan.", color = PlanningColors.muted, fontSize = 13.sp)
+            Text("Revisa quién quiere compartir el plan.", color = PlanningColors.muted, fontSize = 16.sp)
             names.forEachIndexed { index, name ->
                 PlanningCard {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(Modifier.size(38.dp).background(PlanningColors.soft, CircleShape), contentAlignment = Alignment.Center) {
-                            Text(if (index == 0) "ET" else "DP", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PlanningColors.teal)
+                            Text(if (index == 0) "ET" else "DP", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = PlanningColors.teal)
                         }
                         Column {
-                            Text(name, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = PlanningColors.ink)
-                            Text(if (index == 0) "Hace 15 minutos" else "Hace 1 hora", fontSize = 11.sp, color = PlanningColors.muted)
+                            Text(name, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = PlanningColors.ink)
+                            Text(if (index == 0) "Hace 15 minutos" else "Hace 1 hora", fontSize = 14.sp, color = PlanningColors.muted)
                         }
                     }
-                    Text("Me gustaría participar y conocer gente nueva.", color = PlanningColors.ink, fontSize = 13.sp, lineHeight = 19.sp)
+                    Text("Me gustaría participar y conocer gente nueva.", color = PlanningColors.ink, fontSize = 16.sp, lineHeight = 23.sp)
                     PlanningBadge(decisions[index].label)
                     if (decisions[index] == ParticipationDecision.PENDING) {
                         PlanningAction("Aceptar", { onDecision(index, ParticipationDecision.ACCEPTED) }, primary = true)
                         PlanningAction("Rechazar", { rejecting = index }, outlined = true)
                     } else {
                         Text(if (decisions[index] == ParticipationDecision.ACCEPTED) "Se agregó a la lista de participantes." else "Esta solicitud fue rechazada.",
-                            color = PlanningColors.muted, fontSize = 12.sp)
+                            color = PlanningColors.muted, fontSize = 15.sp)
                         PlanningAction("Deshacer", { onDecision(index, ParticipationDecision.PENDING) }, outlined = true)
                     }
                 }
             }
-            Text("Demostración de estados. Estas acciones no modifican datos reales.", color = PlanningColors.muted, fontSize = 11.sp)
+            Text("Demostración de estados. Estas acciones no modifican datos reales.", color = PlanningColors.muted, fontSize = 14.sp)
             PlanningAction("Volver al calendario", onBack)
             Spacer(Modifier.height(24.dp))
         }

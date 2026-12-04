@@ -36,32 +36,37 @@ import servando.contreras.buscadordecompaerosdeactividades.ui.theme.CoincideTeal
     helper: String? = null,
     isPassword: Boolean = false,
     keyboardType: KeyboardType = KeyboardType.Text,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isError: Boolean = false,
+    visualTransformation: VisualTransformation = VisualTransformation.None
 ){
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = CoincideDark)
+        Text(label, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = CoincideDark)
         Spacer(Modifier.height(6.dp))
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            placeholder = { Text(placeholder, fontSize = 13.sp, color = CoincideHint) },
+            placeholder = { Text(placeholder, fontSize = 16.sp, color = CoincideHint) },
             singleLine = true,
+            isError = isError,
             shape = RoundedCornerShape(10.dp),
-            visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
+            visualTransformation = if (isPassword) PasswordVisualTransformation() else visualTransformation,
             keyboardOptions = KeyboardOptions(keyboardType = if (isPassword) KeyboardType.Password else keyboardType),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = MaterialTheme.colorScheme.surface,
                 unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                errorContainerColor = MaterialTheme.colorScheme.surface,
                 focusedBorderColor = CoincidePrimary,
                 unfocusedBorderColor = CoincideBorder,
                 focusedTextColor = CoincideDark,
-                unfocusedTextColor = CoincideDark
+                unfocusedTextColor = CoincideDark,
+                errorTextColor = CoincideDark
             ),
             modifier = Modifier.fillMaxWidth()
         )
         if (helper != null) {
             Spacer(Modifier.height(4.dp))
-            Text(helper, fontSize = 11.sp, color = CoincideHint)
+            Text(helper, fontSize = 14.sp, color = if (isError) MaterialTheme.colorScheme.error else CoincideHint)
         }
     }
 }
@@ -76,7 +81,7 @@ fun PrimaryButton (text: String, onClick: () -> Unit, modifier: Modifier = Modif
         shape = RoundedCornerShape(cornerRadius),
         colors = ButtonDefaults.buttonColors(containerColor = containerColor, contentColor = contentColor)
     ) {
-        Text(text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Text(text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -88,7 +93,7 @@ fun SoftButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier)
         shape = RoundedCornerShape(10.dp),
         colors = ButtonDefaults.buttonColors(containerColor = CoincideSoft, contentColor = CoincideTeal)
     ) {
-        Text(text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Text(text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
     }
 }
 @Composable
@@ -100,7 +105,7 @@ fun OutlineButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
         border = BorderStroke(1.dp, CoincideBorder),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = CoincideTeal)
     ) {
-        Text(text, fontSize = 13.sp, textAlign = TextAlign.Center)
+        Text(text, fontSize = 16.sp, textAlign = TextAlign.Center)
     }
 }
 
@@ -114,7 +119,7 @@ fun BackButton(onClick: () -> Unit){
             .clickable{ onClick() },
         contentAlignment = Alignment.Center
     ){
-        Text("‹", fontSize = 22.sp, color = CoincideDark)
+        Text("‹", fontSize = 24.sp, color = CoincideDark)
     }
 }
 
@@ -128,9 +133,9 @@ fun InfoBanner(title: String, subtitle: String, onClick: (() -> Unit)? = null){
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
             .padding(14.dp)
     ) {
-        Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+        Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
         Spacer(Modifier.height(4.dp))
-        Text(subtitle, fontSize = 11.sp, color = CoincideTeal)
+        Text(subtitle, fontSize = 14.sp, color = CoincideTeal)
     }
 }
 
@@ -145,7 +150,7 @@ fun CategoryChip(text: String, selected: Boolean = false, onClick: () -> Unit = 
     ) {
         Text(
             text,
-            fontSize = 11.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
             color = if (selected) MaterialTheme.colorScheme.onPrimary else CoincideTeal
         )
@@ -159,33 +164,35 @@ fun CoincideTextArea(
     onValueChange: (String) -> Unit,
     placeholder: String = "",
     helper: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isError: Boolean = false
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = CoincideDark)
+        Text(label, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = CoincideDark)
         Spacer(Modifier.height(6.dp))
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            placeholder = { Text(placeholder, fontSize = 13.sp, color = CoincideHint) },
+            placeholder = { Text(placeholder, fontSize = 16.sp, color = CoincideHint) },
             minLines = 4,
             maxLines = 6,
+            isError = isError,
             shape = RoundedCornerShape(10.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = MaterialTheme.colorScheme.surface,
                 unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                errorContainerColor = MaterialTheme.colorScheme.surface,
                 focusedBorderColor = CoincidePrimary,
                 unfocusedBorderColor = CoincideBorder,
                 focusedTextColor = CoincideDark,
-                unfocusedTextColor = CoincideDark
+                unfocusedTextColor = CoincideDark,
+                errorTextColor = CoincideDark
             ),
             modifier = Modifier.fillMaxWidth()
         )
         if (helper != null) {
             Spacer(Modifier.height(4.dp))
-            Text(helper, fontSize = 11.sp, color = CoincideHint)
+            Text(helper, fontSize = 14.sp, color = if (isError) MaterialTheme.colorScheme.error else CoincideHint)
         }
     }
 }
-
-

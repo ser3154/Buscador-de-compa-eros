@@ -29,9 +29,9 @@ fun PlanningHeader(title: String, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         PlanningArrow("‹", "Volver", onBack)
-        Text(title, Modifier.weight(1f), color = PlanningColors.ink, fontSize = 16.sp,
-            lineHeight = 23.sp, fontWeight = FontWeight.Bold)
-        Text("coincide.", color = PlanningColors.teal, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(title, Modifier.weight(1f), color = PlanningColors.ink, fontSize = 18.sp,
+            lineHeight = 25.sp, fontWeight = FontWeight.Bold)
+        Text("coincide.", color = PlanningColors.teal, fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -41,7 +41,7 @@ fun PlanningArrow(label: String, description: String, onClick: () -> Unit) {
         shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, PlanningColors.border),
         contentPadding = PaddingValues(0.dp),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = PlanningColors.teal)) {
-        Text(label, fontSize = 18.sp)
+        Text(label, fontSize = 20.sp)
     }
 }
 
@@ -57,7 +57,7 @@ fun PlanningCard(content: @Composable ColumnScope.() -> Unit) {
 fun PlanningBadge(label: String) {
     Surface(shape = RoundedCornerShape(16.dp), color = PlanningColors.soft) {
         Text(label, Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            color = PlanningColors.teal, fontSize = 11.sp, lineHeight = 16.sp)
+            color = PlanningColors.teal, fontSize = 14.sp, lineHeight = 20.sp)
     }
 }
 
@@ -67,7 +67,7 @@ fun PlanningAction(label: String, onClick: () -> Unit, primary: Boolean = false,
         OutlinedButton(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp),
             shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, PlanningColors.border),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = PlanningColors.teal)) {
-            Text(label, fontSize = 14.sp)
+            Text(label, fontSize = 16.sp)
         }
     } else {
         PrimaryButton(label, onClick, containerColor = if (primary) PlanningColors.primary else PlanningColors.soft,

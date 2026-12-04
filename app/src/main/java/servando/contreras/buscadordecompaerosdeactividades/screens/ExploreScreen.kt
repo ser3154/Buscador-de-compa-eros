@@ -30,7 +30,12 @@ import servando.contreras.buscadordecompaerosdeactividades.ui.theme.*
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ExploreScreen(onNewActivity: () -> Unit){
+fun ExploreScreen(
+    onNewActivity: () -> Unit,
+    firstName: String = "",
+    city: String = "",
+    initials: String = ""
+){
     var search by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Todo") }
 
@@ -61,8 +66,8 @@ fun ExploreScreen(onNewActivity: () -> Unit){
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Explorar", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
-                Text("Coincide.", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = CoincideTeal)
+                Text("Explorar", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+                Text("Coincide.", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = CoincideTeal)
             }
             Spacer(Modifier.height(16.dp))
 
@@ -72,8 +77,10 @@ fun ExploreScreen(onNewActivity: () -> Unit){
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("Hola, Lucía", fontSize = 11.sp, color = CoincideHint)
-                    Text("Madrid, España", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+                    Text(if (firstName.isBlank()) "Hola" else "Hola, $firstName", fontSize = 14.sp, color = CoincideHint)
+                    if (city.isNotBlank()) {
+                        Text(city, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+                    }
                 }
                 Box(
                     modifier = Modifier
@@ -82,7 +89,7 @@ fun ExploreScreen(onNewActivity: () -> Unit){
                         .background(CoincideSoft),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("LM", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = CoincideTeal)
+                    Text(initials, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = CoincideTeal)
                 }
             }
 
@@ -92,8 +99,8 @@ fun ExploreScreen(onNewActivity: () -> Unit){
 
             OutlinedTextField(
                 value = search,
-                onValueChange = { search = it },
-                placeholder = { Text("Busca una actividad por nombre", fontSize = 12.sp, color = CoincideHint) },
+                onValueChange = { search = it.take(50) },
+                placeholder = { Text("Busca una actividad por nombre", fontSize = 15.sp, color = CoincideHint) },
                 singleLine = true,
                 shape = RoundedCornerShape(10.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -108,7 +115,7 @@ fun ExploreScreen(onNewActivity: () -> Unit){
             )
 
             Spacer(Modifier.height(14.dp))
-            Text("¿Qué te apetece?", fontSize = 11.sp, color = CoincideHint)
+            Text("¿Qué te apetece?", fontSize = 14.sp, color = CoincideHint)
             Spacer(Modifier.height(8.dp))
 
             FlowRow(
@@ -131,9 +138,9 @@ fun ExploreScreen(onNewActivity: () -> Unit){
             }
 
             Spacer(Modifier.height(20.dp))
-            Text("Cerca de ti", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+            Text("Cerca de ti", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
             Spacer(Modifier.height(2.dp))
-            Text("${plans.size} planes · por cercanía", fontSize = 11.sp, color = CoincideHint)
+            Text("${plans.size} planes · por cercanía", fontSize = 14.sp, color = CoincideHint)
             Spacer(Modifier.height(12.dp))
 
             plans.forEach { plan ->
@@ -177,11 +184,11 @@ private fun PlanCard(plan: Plan) {
         Column(modifier = Modifier.padding(12.dp)) {
             CategoryChip(plan.category)
             Spacer(Modifier.height(10.dp))
-            Text(plan.date, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = CoincideTeal)
+            Text(plan.date, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = CoincideTeal)
             Spacer(Modifier.height(4.dp))
-            Text(plan.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+            Text(plan.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
             Spacer(Modifier.height(2.dp))
-            Text(plan.place, fontSize = 11.sp, color = CoincideHint)
+            Text(plan.place, fontSize = 14.sp, color = CoincideHint)
         }
     }
 }

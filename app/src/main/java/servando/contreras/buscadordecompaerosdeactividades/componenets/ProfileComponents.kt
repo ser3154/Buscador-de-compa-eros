@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Avatar circular: muestra la foto si existe y, si no, las iniciales (como en el diseño). */
 @Composable
 fun ProfileAvatar(initials: String, photo: ImageBitmap?, size: Dp, modifier: Modifier = Modifier) {
     Box(
@@ -44,7 +43,6 @@ fun ProfileAvatar(initials: String, photo: ImageBitmap?, size: Dp, modifier: Mod
     }
 }
 
-/** Carga la foto elegida en el selector de fotos, reducida para no gastar memoria. */
 @Composable
 fun rememberProfilePhoto(uri: String?): ImageBitmap? {
     val context = LocalContext.current
@@ -71,7 +69,6 @@ private fun decodePhoto(context: Context, uri: Uri, targetPx: Int = 320): ImageB
     }
 }.getOrNull()
 
-/** Abre el menú de compartir de Android con un texto. */
 fun shareText(context: Context, text: String, title: String) {
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"

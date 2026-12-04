@@ -8,7 +8,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.input.KeyboardType
+import servando.contreras.buscadordecompaerosdeactividades.utilities.Filtro
+import servando.contreras.buscadordecompaerosdeactividades.utilities.MascaraDigitos
+import servando.contreras.buscadordecompaerosdeactividades.utilities.Validar
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -24,11 +29,19 @@ fun NewActivityScreen(
     onBack: () -> Unit,
     onPublish: () -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-    var dateTime by remember { mutableStateOf("") }
-    var place by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf("") }
+    var description by rememberSaveable { mutableStateOf("") }
+    var dateTimeDigits by rememberSaveable { mutableStateOf("") }
+    var place by rememberSaveable { mutableStateOf("") }
+    var showErrors by rememberSaveable { mutableStateOf(false) }
+
+    val nameError = Validar.requerido(name, "el nombre de la actividad")
+    val categoryError = if (category.isEmpty()) "Elige una categoría." else null
+    val descriptionError = Validar.requerido(description, "una descripción")
+    val dateTimeError = Validar.fechaHoraFutura(dateTimeDigits)
+    val placeError = Validar.requerido(place, "el lugar")
+    val allValid = listOf(nameError, categoryError, descriptionError, dateTimeError, placeError).all { it == null }
 
     val categories = SampleData.activityCategories
 
@@ -48,12 +61,12 @@ fun NewActivityScreen(
             Spacer(Modifier.width(12.dp))
             Text(
                 "Nueva actividad",
-                fontSize = 13.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = CoincideDark,
                 modifier = Modifier.weight(1f)
             )
-            Text("coincide.", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = CoincideTeal)
+            Text("coincide.", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = CoincideTeal)
         }
 
         Spacer(Modifier.height(20.dp))
@@ -65,7 +78,7 @@ fun NewActivityScreen(
             color = CoincideDark
         )
         Spacer(Modifier.height(8.dp))
-        Text("Comparte tu idea y encuentra a tu gente.", fontSize = 12.sp, color = CoincideHint)
+        Text("Comparte tu idea y encuentra a tu gente.", fontSize = 15.sp, color = CoincideHint)
         Spacer(Modifier.height(14.dp))
 
         Box(
@@ -76,24 +89,26 @@ fun NewActivityScreen(
         ) {
             Text(
                 "No hace falta un gran plan. Solo ganas de compartirlo.",
-                fontSize = 12.sp,
+                fontSize = 15.sp,
                 color = MaterialTheme.colorScheme.onTertiaryContainer
             )
         }
 
         Spacer(Modifier.height(20.dp))
-        Text("El plan", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+        Text("El plan", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
         Spacer(Modifier.height(12.dp))
 
         CoincideTextField(
             label = "Nombre de la actividad",
             value = name,
-            onValueChange = { name = it },
-            placeholder = "Una vuelta al Retiro, sin prisa"
+            onValueChange = { name = Filtro.textoLibre(it, 60) },
+            placeholder = "Una vuelta al Retiro, sin prisa",
+            isError = showErrors && nameError != null,
+            helper = if (showErrors) nameError else null
         )
 
         Spacer(Modifier.height(14.dp))
-        Text("Categoría", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = CoincideDark)
+        Text("Categoría", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = CoincideDark)
         Spacer(Modifier.height(8.dp))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -107,14 +122,20 @@ fun NewActivityScreen(
                 )
             }
         }
+        if (showErrors && categoryError != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(categoryError, fontSize = 14.sp, color = MaterialTheme.colorScheme.error)
+        }
 
         Spacer(Modifier.height(14.dp))
         CoincideTextArea(
             label = "Descripción de la actividad",
             value = description,
-            onValueChange = { description = it },
+            onValueChange = { description = Filtro.textoLibre(it, 300) },
             placeholder = "Caminamos por el Retiro a ritmo tranquilo y terminamos con un café...",
-            helper = "Cuenta qué harás y qué necesitan saber las personas para participar."
+            isError = showErrors && descriptionError != null,
+            helper = if (showErrors && descriptionError != null) descriptionError
+            else "Cuenta qué harás y qué necesitan saber las personas para participar. ${description.length}/300"
         )
 
         Spacer(Modifier.height(20.dp))
@@ -126,25 +147,34 @@ fun NewActivityScreen(
         )
         Spacer(Modifier.height(20.dp))
 
-        Text("Cuándo nos vemos", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+        Text("Cuándo nos vemos", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
         Spacer(Modifier.height(12.dp))
 
         CoincideTextField(
             label = "Fecha y hora",
-            value = dateTime,
-            onValueChange = { dateTime = it },
-            placeholder = "24 / 10 / 2026 · 10:00"
+            value = dateTimeDigits,
+            onValueChange = { dateTimeDigits = Filtro.soloDigitos(it, 12) },
+            placeholder = "DD / MM / AAAA · HH:MM",
+            keyboardType = KeyboardType.Number,
+            visualTransformation = MascaraDigitos.FECHA_HORA,
+            isError = showErrors && dateTimeError != null,
+            helper = if (showErrors && dateTimeError != null) dateTimeError else "Solo números: día, mes, año, hora y minutos."
         )
         Spacer(Modifier.height(12.dp))
         CoincideTextField(
             label = "Lugar",
             value = place,
-            onValueChange = { place = it },
-            placeholder = "Parque del Retiro, entrada Alfonso XII"
+            onValueChange = { place = Filtro.lugar(it, 80) },
+            placeholder = "Parque del Retiro, entrada Alfonso XII",
+            isError = showErrors && placeError != null,
+            helper = if (showErrors) placeError else null
         )
 
         Spacer(Modifier.height(24.dp))
-        PrimaryButton("Publicar actividad", onClick = onPublish)
+        PrimaryButton("Publicar actividad", onClick = {
+            showErrors = true
+            if (allValid) onPublish()
+        })
         Spacer(Modifier.height(16.dp))
     }
 }

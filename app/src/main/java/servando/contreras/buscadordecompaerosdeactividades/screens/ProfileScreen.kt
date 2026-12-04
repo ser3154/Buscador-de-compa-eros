@@ -1,29 +1,24 @@
 package servando.contreras.buscadordecompaerosdeactividades.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.List
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Menu
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Star
@@ -33,7 +28,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.Painter
@@ -51,170 +45,115 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
 import servando.contreras.buscadordecompaerosdeactividades.R
 import servando.contreras.buscadordecompaerosdeactividades.componenets.*
 import servando.contreras.buscadordecompaerosdeactividades.data.ActivityHistory
 import servando.contreras.buscadordecompaerosdeactividades.data.PastActivity
 import servando.contreras.buscadordecompaerosdeactividades.data.SampleData
 import servando.contreras.buscadordecompaerosdeactividades.data.UserProfile
+import servando.contreras.buscadordecompaerosdeactividades.data.between
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.BuscadorDeCompañerosDeActividadesTheme
 
-private enum class ProfileTab(val label: String) { UPCOMING("Próximas"), ORGANIZED("Organizo"), HISTORY("Historial") }
+private enum class ProfileTab(val label: String) { HISTORY("Historial"), UPCOMING("Próximas") }
 
 private val shortMonths = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
+private const val HISTORY_PREVIEW = 4
+
 @Composable
 fun ProfileScreen(
     profile: UserProfile,
+    history: List<PastActivity>,
     onEditProfile: () -> Unit,
     onSettings: () -> Unit,
     onStatistics: () -> Unit,
     onCalendar: () -> Unit,
     onNewActivity: () -> Unit,
+    onLogout: () -> Unit,
     onUnavailable: (String) -> Unit
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val photo = rememberProfilePhoto(profile.photoUri)
-    val tabsRequester = remember { BringIntoViewRequester() }
-    var tab by rememberSaveable { mutableStateOf(ProfileTab.UPCOMING) }
+    var tab by rememberSaveable { mutableStateOf(ProfileTab.HISTORY) }
     var showPublicProfile by rememberSaveable { mutableStateOf(false) }
-
-    // Las cifras del perfil salen del historial de los últimos 3 meses (18 actividades, 5 organizadas).
-    val history = remember {
-        val today = ActivityHistory.today
-        ActivityHistory.between(today.minusMonths(3).plusDays(1), today).sortedByDescending { it.date }
-    }
+    var confirmLogout by rememberSaveable { mutableStateOf(false) }
     var openedActivity by remember { mutableStateOf<PastActivity?>(null) }
-
-    fun openTab(target: ProfileTab) {
-        tab = target
-        scope.launch { tabsRequester.bringIntoView() }
-    }
 
     Scaffold(
         containerColor = PlanningColors.background,
         topBar = {
-            Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        profile.username, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
-                    Text("coincide.", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PlanningColors.teal)
-                }
-                IconButton(onClick = onNewActivity) {
-                    Icon(Icons.Outlined.Add, "Nueva actividad", tint = PlanningColors.ink)
-                }
-                IconButton(onClick = onSettings) {
-                    Icon(Icons.Outlined.Menu, "Configuración", tint = PlanningColors.ink)
-                }
-            }
+            ProfileTopBar(
+                username = profile.username,
+                onNewActivity = onNewActivity,
+                onStatistics = onStatistics,
+                onSettings = onSettings,
+                onLogout = { confirmLogout = true }
+            )
         }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
-            // Avatar con aro de historia + contadores
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                StoryAvatar(profile.initials, photo, onClick = onEditProfile)
-                Spacer(Modifier.width(12.dp))
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    ProfileCount("${history.size}", "actividades") { openTab(ProfileTab.HISTORY) }
-                    ProfileCount("${history.count { it.organized }}", "organizadas") { openTab(ProfileTab.ORGANIZED) }
-                    ProfileCount("${profile.friends}", "amigos") { onUnavailable("Mi círculo") }
+        Column(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(PlanningColors.teal))
+                    Text("En línea", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = PlanningColors.teal)
                 }
+                Text(
+                    profile.bio.ifBlank { "Aún no tienes biografía. Añádela desde Editar perfil." },
+                    fontSize = 17.sp, lineHeight = 24.sp,
+                    color = if (profile.bio.isBlank()) PlanningColors.muted else PlanningColors.ink
+                )
             }
 
-            // Nombre, ciudad, biografía e intereses
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(profile.fullName, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
-                Text(profile.city, fontSize = 13.sp, color = PlanningColors.muted)
-                if (profile.bio.isNotBlank()) {
-                    Text(profile.bio, fontSize = 14.sp, lineHeight = 20.sp, color = PlanningColors.ink)
-                }
-                Spacer(Modifier.height(6.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    profile.interests.forEach { PlanningBadge(it) }
-                }
-            }
+            ProfileHeaderCard(profile, photo) { showPublicProfile = true }
 
-            // Botones como en Instagram: Editar perfil · Ver perfil público · Compartir
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                CompactButton("Editar perfil", onEditProfile, filled = true, modifier = Modifier.weight(1f))
-                CompactButton("Ver perfil público", { showPublicProfile = true }, filled = false, modifier = Modifier.weight(1f))
-                Surface(
-                    onClick = {
-                        shareText(
-                            context,
-                            "Mira el perfil de ${profile.fullName} (@${profile.username}) en Coincide.",
-                            "Compartir perfil"
-                        )
-                    },
-                    modifier = Modifier.size(40.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    color = PlanningColors.soft
+            Row(Modifier.fillMaxWidth()) {
+                ProfileAction("Editar perfil", rememberVectorPainter(Icons.Outlined.Edit), Modifier.weight(1f), onClick = onEditProfile)
+                ProfileAction(
+                    "Amigos", painterResource(R.drawable.profile_group), Modifier.weight(1f),
+                    badge = profile.pendingFriendRequests
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.Share, "Compartir perfil", Modifier.size(18.dp), tint = PlanningColors.teal)
-                    }
+                    onUnavailable("Amigos · ${profile.friends} amigos · ${profile.pendingFriendRequests} solicitudes")
+                }
+                ProfileAction("Compartir", rememberVectorPainter(Icons.Outlined.Share), Modifier.weight(1f)) {
+                    shareText(context, "Mira el perfil de ${profile.fullName} (@${profile.username}) en Coincide.", "Compartir perfil")
                 }
             }
 
-            // «Solo para ti» como historias destacadas
-            Row(
-                Modifier.padding(start = 16.dp, top = 20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(Icons.Outlined.Lock, null, Modifier.size(12.dp), tint = PlanningColors.muted)
-                Text("Solo para ti", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = PlanningColors.muted)
-            }
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Highlight("Mi círculo", rememberVectorPainter(Icons.Outlined.Person), badge = profile.pendingFriendRequests) {
-                    onUnavailable("Mi círculo · ${profile.friends} amigos · ${profile.pendingFriendRequests} solicitudes")
-                }
-                Highlight("Historial", rememberVectorPainter(Icons.AutoMirrored.Outlined.List)) { openTab(ProfileTab.HISTORY) }
-                Highlight("Estadísticas", painterResource(R.drawable.stats_trending_up), onClick = onStatistics)
-                Highlight("Ajustes", rememberVectorPainter(Icons.Outlined.Settings), onClick = onSettings)
-                Highlight("Nueva", rememberVectorPainter(Icons.Outlined.Add), dashed = true, onClick = onNewActivity)
-            }
-
-            // Pestañas
-            Column(Modifier.bringIntoViewRequester(tabsRequester)) {
+            Column {
                 Row(Modifier.fillMaxWidth()) {
                     ProfileTab.entries.forEach { item ->
-                        val painter = when (item) {
+                        val icon = when (item) {
+                            ProfileTab.HISTORY -> painterResource(R.drawable.profile_clock)
                             ProfileTab.UPCOMING -> rememberVectorPainter(Icons.Outlined.DateRange)
-                            ProfileTab.ORGANIZED -> rememberVectorPainter(Icons.Outlined.Star)
-                            ProfileTab.HISTORY -> painterResource(R.drawable.profile_grid)
                         }
-                        ProfileTabItem(item.label, painter, selected = tab == item, modifier = Modifier.weight(1f)) { tab = item }
+                        ProfileTabItem(item.label, icon, selected = tab == item, modifier = Modifier.weight(1f)) { tab = item }
                     }
                 }
                 HorizontalDivider(color = PlanningColors.border)
-
-                when (tab) {
-                    ProfileTab.UPCOMING -> UpcomingTab(onCalendar)
-                    ProfileTab.ORGANIZED -> OrganizedTab(profile.initials, photo) { onUnavailable("Administrar actividad") }
-                    ProfileTab.HISTORY -> HistoryGrid(history) { openedActivity = it }
-                }
             }
-            Spacer(Modifier.height(24.dp))
+
+            when (tab) {
+                ProfileTab.HISTORY -> HistoryCard(history) { openedActivity = it }
+                ProfileTab.UPCOMING -> UpcomingTab(onCalendar)
+            }
+            Spacer(Modifier.height(16.dp))
         }
     }
 
     if (showPublicProfile) {
         PublicProfileDialog(profile, photo) { showPublicProfile = false }
+    }
+    if (confirmLogout) {
+        AlertDialog(
+            onDismissRequest = { confirmLogout = false },
+            title = { Text("Cerrar sesión") },
+            text = { Text("¿Quieres salir de tu cuenta?") },
+            confirmButton = { TextButton(onClick = { confirmLogout = false; onLogout() }) { Text("Cerrar sesión") } },
+            dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text("Cancelar") } }
+        )
     }
     openedActivity?.let { activity ->
         AlertDialog(
@@ -224,7 +163,8 @@ fun ProfileScreen(
                 Text(
                     "${activity.date.dayOfMonth} ${shortMonths[activity.date.monthValue - 1]} ${activity.date.year} · ${activity.category}\n" +
                         (if (activity.organized) "Organizaste este plan." else "Te uniste a este plan.") +
-                        "\nCon ${activity.people.joinToString()}."
+                        "\nCon ${activity.people.joinToString()}.",
+                    fontSize = 16.sp, lineHeight = 22.sp
                 )
             },
             confirmButton = { TextButton(onClick = { openedActivity = null }) { Text("Cerrar") } }
@@ -232,85 +172,109 @@ fun ProfileScreen(
     }
 }
 
-/** Avatar grande con aro degradado, como las historias de Instagram. */
 @Composable
-private fun StoryAvatar(initials: String, photo: ImageBitmap?, onClick: () -> Unit) {
-    val ring = Brush.sweepGradient(
-        listOf(PlanningColors.primary, PlanningColors.teal, Color(0xFF3DD6A3), PlanningColors.primary)
-    )
-    Box(Modifier.size(92.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxSize().border(3.dp, ring, CircleShape))
-        ProfileAvatar(
-            initials, photo, 80.dp,
-            Modifier.clip(CircleShape).clickable(onClickLabel = "Editar perfil", onClick = onClick)
+private fun ProfileTopBar(
+    username: String,
+    onNewActivity: () -> Unit,
+    onStatistics: () -> Unit,
+    onSettings: () -> Unit,
+    onLogout: () -> Unit
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            username, Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink,
+            maxLines = 1, overflow = TextOverflow.Ellipsis
         )
-        Box(
-            Modifier
-                .align(Alignment.BottomEnd)
-                .size(28.dp)
-                .clip(CircleShape)
-                .background(PlanningColors.background)
-                .padding(3.dp)
-                .clip(CircleShape)
-                .background(PlanningColors.primary),
-            contentAlignment = Alignment.Center
+        Surface(
+            onClick = onNewActivity,
+            modifier = Modifier.size(44.dp).semantics { contentDescription = "Nueva actividad" },
+            shape = CircleShape,
+            color = Color.Transparent,
+            border = BorderStroke(1.5.dp, PlanningColors.teal)
         ) {
-            Icon(Icons.Filled.Add, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onPrimary)
-        }
-    }
-}
-
-@Composable
-private fun ProfileCount(value: String, label: String, onClick: () -> Unit) {
-    Column(
-        Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
-        Text(label, fontSize = 12.sp, color = PlanningColors.ink)
-    }
-}
-
-@Composable
-private fun CompactButton(text: String, onClick: () -> Unit, filled: Boolean, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(10.dp)
-    val padding = PaddingValues(horizontal = 8.dp)
-    if (filled) {
-        Button(
-            onClick, modifier.height(40.dp), shape = shape, contentPadding = padding,
-            colors = ButtonDefaults.buttonColors(containerColor = PlanningColors.soft, contentColor = PlanningColors.teal)
-        ) { Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
-    } else {
-        OutlinedButton(
-            onClick, modifier.height(40.dp), shape = shape, contentPadding = padding,
-            border = BorderStroke(1.dp, PlanningColors.border),
-            colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = PlanningColors.teal)
-        ) { Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
-    }
-}
-
-/** Círculo de «historia destacada». */
-@Composable
-private fun Highlight(label: String, icon: Painter, badge: Int = 0, dashed: Boolean = false, onClick: () -> Unit) {
-    Column(
-        Modifier.width(76.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        BadgedBox(badge = { if (badge > 0) Badge { Text("$badge") } }) {
-            Box(
-                Modifier
-                    .size(64.dp)
-                    .border(1.5.dp, if (dashed) PlanningColors.border else PlanningColors.primary.copy(alpha = 0.55f), CircleShape)
-                    .padding(4.dp)
-                    .clip(CircleShape)
-                    .background(if (dashed) MaterialTheme.colorScheme.surface else PlanningColors.soft),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, null, Modifier.size(24.dp), tint = PlanningColors.teal)
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Add, null, Modifier.size(26.dp), tint = PlanningColors.teal)
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(label, fontSize = 12.sp, color = PlanningColors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        Box {
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(Icons.Outlined.Menu, "Más opciones", Modifier.size(30.dp), tint = PlanningColors.ink)
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text("Mis estadísticas", fontSize = 16.sp) },
+                    leadingIcon = { Icon(painterResource(R.drawable.stats_trending_up), null, Modifier.size(20.dp), tint = PlanningColors.teal) },
+                    onClick = { menuOpen = false; onStatistics() }
+                )
+                DropdownMenuItem(
+                    text = { Text("Configuración", fontSize = 16.sp) },
+                    leadingIcon = { Icon(Icons.Outlined.Settings, null, tint = PlanningColors.teal) },
+                    onClick = { menuOpen = false; onSettings() }
+                )
+                DropdownMenuItem(
+                    text = { Text("Cerrar sesión", fontSize = 16.sp) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ExitToApp, null, tint = PlanningColors.teal) },
+                    onClick = { menuOpen = false; onLogout() }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileHeaderCard(profile: UserProfile, photo: ImageBitmap?, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Ver perfil público de ${profile.fullName}" },
+        shape = RoundedCornerShape(22.dp),
+        color = PlanningColors.soft.copy(alpha = 0.55f),
+        border = BorderStroke(1.dp, PlanningColors.border)
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Box(Modifier.size(80.dp).border(2.dp, PlanningColors.teal, CircleShape).padding(5.dp)) {
+                ProfileAvatar(profile.initials, photo, 70.dp)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    profile.firstName, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    if (profile.interests.isEmpty()) "Elige tus intereses en Editar perfil"
+                    else profile.interests.joinToString(" · "),
+                    fontSize = 16.sp, lineHeight = 22.sp, color = PlanningColors.muted
+                )
+                if (profile.city.isNotBlank()) {
+                    Text(profile.city, fontSize = 15.sp, color = PlanningColors.muted)
+                }
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(30.dp), tint = PlanningColors.teal)
+        }
+    }
+}
+
+@Composable
+private fun ProfileAction(label: String, icon: Painter, modifier: Modifier, badge: Int = 0, onClick: () -> Unit) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        BadgedBox(badge = { if (badge > 0) Badge { Text("$badge", fontSize = 12.sp) } }) {
+            Surface(
+                onClick = onClick,
+                modifier = Modifier.size(70.dp).semantics { contentDescription = label },
+                shape = CircleShape,
+                color = PlanningColors.soft,
+                border = BorderStroke(1.5.dp, PlanningColors.primary.copy(alpha = 0.6f))
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, null, Modifier.size(30.dp), tint = PlanningColors.teal)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(label, fontSize = 15.sp, color = PlanningColors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }
 
@@ -322,25 +286,117 @@ private fun ProfileTabItem(label: String, icon: Painter, selected: Boolean, modi
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(
-            Modifier.padding(vertical = 12.dp),
+            Modifier.padding(vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(icon, null, Modifier.size(20.dp), tint = color)
-            Text(label, fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, color = color)
+            Icon(icon, null, Modifier.size(24.dp), tint = color)
+            Text(label, fontSize = 18.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = color)
         }
-        Box(Modifier.fillMaxWidth().height(2.dp).background(if (selected) PlanningColors.ink else Color.Transparent))
+        Box(Modifier.fillMaxWidth().height(3.dp).background(if (selected) PlanningColors.teal else Color.Transparent))
+    }
+}
+
+@Composable
+private fun HistoryCard(items: List<PastActivity>, onOpen: (PastActivity) -> Unit) {
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, PlanningColors.border)
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(painterResource(R.drawable.profile_book), null, Modifier.size(30.dp), tint = PlanningColors.teal)
+                Text("Mi historial", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
+            }
+            if (items.isEmpty()) {
+                Column(
+                    Modifier.fillMaxWidth().padding(vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        painterResource(R.drawable.profile_empty_history), null,
+                        Modifier.size(120.dp), tint = PlanningColors.primary.copy(alpha = 0.8f)
+                    )
+                    Text(
+                        "Aún no tienes actividades registradas.",
+                        fontSize = 19.sp, lineHeight = 26.sp, color = PlanningColors.muted, textAlign = TextAlign.Center
+                    )
+                    Text(
+                        "Cuando vayas a tu primer plan, aparecerá aquí.",
+                        fontSize = 15.sp, color = PlanningColors.muted, textAlign = TextAlign.Center
+                    )
+                }
+            } else {
+                Text("${items.size} actividades en los últimos 3 meses", fontSize = 15.sp, color = PlanningColors.muted)
+                val visible = if (showAll) items else items.take(HISTORY_PREVIEW)
+                visible.chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { activity -> HistoryTile(activity, Modifier.weight(1f)) { onOpen(activity) } }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+                if (items.size > HISTORY_PREVIEW) {
+                    PlanningAction(
+                        if (showAll) "Ver menos" else "Ver todo el historial (${items.size})",
+                        { showAll = !showAll },
+                        outlined = true
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryTile(activity: PastActivity, modifier: Modifier, onClick: () -> Unit) {
+    val dot = when (activity.category) {
+        "Deporte" -> PlanningColors.primary
+        "Estudio" -> PlanningColors.teal
+        "Hobby" -> MaterialTheme.colorScheme.onTertiaryContainer
+        else -> PlanningColors.muted
+    }
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier
+            .heightIn(min = 118.dp)
+            .clip(shape)
+            .background(PlanningColors.background)
+            .border(1.dp, PlanningColors.border, shape)
+            .clickable(onClickLabel = "Ver ${activity.title}", onClick = onClick)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "${activity.date.dayOfMonth} ${shortMonths[activity.date.monthValue - 1]}",
+                Modifier.weight(1f), fontSize = 14.sp, color = PlanningColors.muted
+            )
+            if (activity.organized) {
+                Icon(Icons.Outlined.Star, "Organizada por ti", Modifier.size(18.dp), tint = PlanningColors.teal)
+            }
+        }
+        Text(
+            activity.title, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, color = PlanningColors.ink,
+            maxLines = 2, overflow = TextOverflow.Ellipsis
+        )
+        Text(activity.category, fontSize = 14.sp, color = PlanningColors.muted)
     }
 }
 
 @Composable
 private fun UpcomingTab(onCalendar: () -> Unit) {
     val plan = SampleData.plans.first()
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Próximas actividades", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
+            Text("Próximas actividades", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
             TextButton(onClick = onCalendar) {
-                Text("Ver calendario", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = PlanningColors.teal)
+                Text("Ver calendario", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = PlanningColors.teal)
             }
         }
         ActivityPost(
@@ -350,7 +406,6 @@ private fun UpcomingTab(onCalendar: () -> Unit) {
     }
 }
 
-/** Actividad presentada como una publicación de Instagram. */
 @Composable
 private fun ActivityPost(
     category: String, date: String, title: String, place: String,
@@ -359,15 +414,15 @@ private fun ActivityPost(
     val context = LocalContext.current
     var liked by rememberSaveable { mutableStateOf(false) }
     var requested by rememberSaveable { mutableStateOf(false) }
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(20.dp)
     Column(
         Modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surface).border(1.dp, PlanningColors.border, shape)
     ) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ProfileAvatar("AL", null, 32.dp)
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ProfileAvatar("AL", null, 40.dp)
             Column(Modifier.weight(1f)) {
-                Text("$organizer organiza", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = PlanningColors.ink)
-                Text(participants, fontSize = 11.sp, color = PlanningColors.muted)
+                Text("$organizer organiza", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = PlanningColors.ink)
+                Text(participants, fontSize = 14.sp, color = PlanningColors.muted)
             }
             PlanningBadge(category)
         }
@@ -390,124 +445,23 @@ private fun ActivityPost(
             }
             Spacer(Modifier.weight(1f))
             Text(
-                "${if (liked) 13 else 12} me interesa", Modifier.padding(end = 12.dp),
-                fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = PlanningColors.ink
+                "${if (liked) 13 else 12} me interesa", Modifier.padding(end = 14.dp),
+                fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = PlanningColors.ink
             )
         }
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(date, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = PlanningColors.teal)
-            Text(title, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
-            Text(place, fontSize = 11.sp, color = PlanningColors.muted)
-            Text(price, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = PlanningColors.teal)
+            Text(date, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = PlanningColors.teal)
+            Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
+            Text(place, fontSize = 15.sp, color = PlanningColors.muted)
+            Text(price, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = PlanningColors.teal)
             Spacer(Modifier.height(4.dp))
             if (requested) {
-                Text("Solicitud enviada. ${organizer.substringBefore(" ")} te avisará.", fontSize = 12.sp, color = PlanningColors.teal)
+                Text("Solicitud enviada. ${organizer.substringBefore(" ")} te avisará.", fontSize = 15.sp, color = PlanningColors.teal)
                 PlanningAction("Cancelar solicitud", { requested = false }, outlined = true)
             } else {
                 PlanningAction("Solicitar unirme", { requested = true }, primary = true)
             }
         }
-    }
-}
-
-@Composable
-private fun OrganizedTab(initials: String, photo: ImageBitmap?, onManage: () -> Unit) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Actividad organizada por mí", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
-        PlanningCard {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ProfileAvatar(initials, photo, 32.dp)
-                Column {
-                    Text("Tú organizas", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = PlanningColors.ink)
-                    Text("Visible para todos", fontSize = 11.sp, color = PlanningColors.muted)
-                }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Dom. 25 oct. · 17:00", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = PlanningColors.teal)
-                Text("Tarde de picnic y música", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
-                Text("Parque del Oeste · 6 de 10 cupos", fontSize = 12.sp, color = PlanningColors.muted)
-            }
-            LinearProgressIndicator(
-                progress = { 0.6f },
-                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                color = PlanningColors.primary,
-                trackColor = PlanningColors.soft,
-                drawStopIndicator = {}
-            )
-            PlanningAction("Administrar", onManage)
-        }
-    }
-}
-
-/** Cuántas actividades del historial se ven antes de pulsar «Ver todo». */
-private const val HISTORY_PREVIEW = 6
-
-/** Cuadrícula tranquila de 3 columnas: tarjetas claras y solo las 6 más recientes al principio. */
-@Composable
-private fun HistoryGrid(items: List<PastActivity>, onOpen: (PastActivity) -> Unit) {
-    var showAll by rememberSaveable { mutableStateOf(false) }
-    val visible = if (showAll) items else items.take(HISTORY_PREVIEW)
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            Modifier.fillMaxWidth().padding(bottom = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Últimos 3 meses", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
-            Text("${items.size} actividades", fontSize = 12.sp, color = PlanningColors.muted)
-        }
-        visible.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { activity -> HistoryTile(activity, Modifier.weight(1f)) { onOpen(activity) } }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-        if (items.size > HISTORY_PREVIEW) {
-            Spacer(Modifier.height(4.dp))
-            PlanningAction(
-                if (showAll) "Ver menos" else "Ver todo el historial (${items.size})",
-                { showAll = !showAll },
-                outlined = true
-            )
-        }
-    }
-}
-
-@Composable
-private fun HistoryTile(activity: PastActivity, modifier: Modifier, onClick: () -> Unit) {
-    val dot = when (activity.category) {
-        "Deporte" -> PlanningColors.primary
-        "Estudio" -> PlanningColors.teal
-        "Hobby" -> MaterialTheme.colorScheme.onTertiaryContainer
-        else -> PlanningColors.muted
-    }
-    val shape = RoundedCornerShape(14.dp)
-    Column(
-        modifier
-            .aspectRatio(1f)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, PlanningColors.border, shape)
-            .clickable(onClickLabel = "Ver ${activity.title}", onClick = onClick)
-            .padding(10.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
-            Spacer(Modifier.width(6.dp))
-            Text(
-                "${activity.date.dayOfMonth} ${shortMonths[activity.date.monthValue - 1]}",
-                Modifier.weight(1f), fontSize = 11.sp, color = PlanningColors.muted
-            )
-            if (activity.organized) {
-                Icon(Icons.Outlined.Star, "Organizada por ti", Modifier.size(14.dp), tint = PlanningColors.teal)
-            }
-        }
-        Spacer(Modifier.weight(1f))
-        Text(
-            activity.title,
-            fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, color = PlanningColors.ink,
-            maxLines = 3, overflow = TextOverflow.Ellipsis
-        )
     }
 }
 
@@ -519,25 +473,42 @@ private fun PublicProfileDialog(profile: UserProfile, photo: ImageBitmap?, onDis
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ProfileAvatar(profile.initials, photo, 48.dp)
+                    ProfileAvatar(profile.initials, photo, 52.dp)
                     Column {
-                        Text(profile.fullName, fontWeight = FontWeight.Bold)
-                        Text("@${profile.username} · ${profile.city}", fontSize = 12.sp)
+                        Text(profile.fullName, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            listOf("@${profile.username}", profile.city).filter { it.isNotBlank() }.joinToString(" · "),
+                            fontSize = 14.sp
+                        )
                     }
                 }
-                if (profile.bio.isNotBlank()) Text(profile.bio, fontSize = 14.sp)
-                Text("Intereses: ${profile.interests.joinToString()}", fontSize = 13.sp)
-                Text("Tu correo, tu historial y tus estadísticas solo los ves tú.", fontSize = 12.sp)
+                if (profile.bio.isNotBlank()) Text(profile.bio, fontSize = 16.sp)
+                Text(
+                    if (profile.interests.isEmpty()) "Sin intereses todavía." else "Intereses: ${profile.interests.joinToString()}",
+                    fontSize = 15.sp
+                )
+                Text("Tu correo, tu historial y tus estadísticas solo los ves tú.", fontSize = 14.sp)
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } }
     )
 }
 
-@Preview(showBackground = true, widthDp = 402, heightDp = 1400)
+@Preview(showBackground = true, widthDp = 412, heightDp = 1300)
 @Composable
 private fun ProfileScreenPreview() {
     BuscadorDeCompañerosDeActividadesTheme(darkTheme = false) {
-        ProfileScreen(UserProfile.Sample, {}, {}, {}, {}, {}, {})
+        val today = ActivityHistory.today
+        val history = ActivityHistory.items.between(today.minusMonths(3).plusDays(1), today).sortedByDescending { it.date }
+        ProfileScreen(UserProfile.Sample, history, {}, {}, {}, {}, {}, {}, {})
+    }
+}
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 1100, name = "Cuenta nueva")
+@Composable
+private fun ProfileScreenNewAccountPreview() {
+    BuscadorDeCompañerosDeActividadesTheme(darkTheme = false) {
+        val nueva = UserProfile("Mario Pérez", "mario.perez", "mario@correo.com", "", "")
+        ProfileScreen(nueva, emptyList(), {}, {}, {}, {}, {}, {}, {})
     }
 }

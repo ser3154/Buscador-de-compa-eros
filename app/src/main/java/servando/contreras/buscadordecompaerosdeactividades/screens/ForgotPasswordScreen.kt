@@ -20,6 +20,8 @@ import servando.contreras.buscadordecompaerosdeactividades.componenets.PrimaryBu
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.CoincideBackground
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.CoincideDark
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.CoincideHint
+import servando.contreras.buscadordecompaerosdeactividades.utilities.Filtro
+import servando.contreras.buscadordecompaerosdeactividades.utilities.Validar
 
 @Composable
 fun ForgotPasswordScreen(
@@ -27,6 +29,8 @@ fun ForgotPasswordScreen(
     onSend: () -> Unit
 ) {
     var email by remember { mutableStateOf("") }
+    var showErrors by remember { mutableStateOf(false) }
+    val emailError = Validar.correo(email)
 
     Column(
         modifier = Modifier
@@ -39,7 +43,7 @@ fun ForgotPasswordScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             BackButton(onClick = onBack)
             Spacer(Modifier.width(12.dp))
-            Text("Recuperar contraseña", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+            Text("Recuperar contraseña", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
         }
 
         Spacer(Modifier.height(20.dp))
@@ -47,7 +51,7 @@ fun ForgotPasswordScreen(
         Spacer(Modifier.height(8.dp))
         Text(
             "No pasa nada. Escribe tu correo y te enviaremos un enlace para crear una nueva.",
-            fontSize = 12.sp, color = CoincideHint
+            fontSize = 15.sp, color = CoincideHint
         )
         Spacer(Modifier.height(16.dp))
 
@@ -60,12 +64,17 @@ fun ForgotPasswordScreen(
         CoincideTextField(
             label = "Correo electrónico",
             value = email,
-            onValueChange = { email = it },
+            onValueChange = { email = Filtro.correo(it) },
             placeholder = "hola@tucorreo.com",
-            keyboardType = KeyboardType.Email
+            keyboardType = KeyboardType.Email,
+            isError = showErrors && emailError != null,
+            helper = if (showErrors) emailError else null
         )
         Spacer(Modifier.height(20.dp))
-        PrimaryButton("Enviar enlace", onClick = onSend)
+        PrimaryButton("Enviar enlace", onClick = {
+            showErrors = true
+            if (emailError == null) onSend()
+        })
         Spacer(Modifier.height(12.dp))
         OutlineButton("Volver a iniciar sesión", onClick = onBack)
     }
