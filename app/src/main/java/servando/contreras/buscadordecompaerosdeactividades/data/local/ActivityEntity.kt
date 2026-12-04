@@ -1,0 +1,49 @@
+package servando.contreras.buscadordecompaerosdeactividades.data.local
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import servando.contreras.buscadordecompaerosdeactividades.data.ActivityItem
+import servando.contreras.buscadordecompaerosdeactividades.data.ParticipationState
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+@Entity(tableName = "activities")
+data class ActivityEntity(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val title: String,
+    val category: String,
+    val description: String,
+    val dateTimeMillis: Long,
+    val place: String,
+    val distance: String = "Cerca de ti",
+    val organizerName: String,
+    val maxParticipants: Int = 8,
+    val confirmed: String = "",
+    val participation: String = ParticipationState.VISITOR.name,
+    val creatorId: Int? = null,
+    @androidx.room.ColumnInfo(defaultValue = "0") val requiresApproval: Boolean = false
+)
+
+private val dateFormatter = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.forLanguageTag("es-ES"))
+private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
+fun ActivityEntity.toItem(): ActivityItem {
+    val dt = Instant.ofEpochMilli(dateTimeMillis).atZone(ZoneId.systemDefault()).toLocalDateTime()
+    return ActivityItem(
+        id = id,
+        title = title,
+        category = category,
+        description = description,
+        date = dt.format(dateFormatter).replaceFirstChar { it.uppercase() },
+        time = dt.format(timeFormatter),
+        place = place,
+        distance = distance,
+        organizerName = organizerName,
+        maxParticipants = maxParticipants,
+        confirmed = confirmed.split("|").filter { it.isNotBlank() },
+        requiresApproval = requiresApproval,
+        participation = ParticipationState.valueOf(participation)
+    )
+}

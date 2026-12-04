@@ -1,16 +1,18 @@
 package servando.contreras.buscadordecompaerosdeactividades.navigation
 
-import ActivityDetailScreen
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -21,21 +23,24 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import servando.contreras.buscadordecompaerosdeactividades.componenets.CoincideNavigationBar
 import servando.contreras.buscadordecompaerosdeactividades.data.TipoNotificacion
+import servando.contreras.buscadordecompaerosdeactividades.screens.ActivityDetailScreen
 import servando.contreras.buscadordecompaerosdeactividades.screens.CalendarScreen
-import servando.contreras.buscadordecompaerosdeactividades.screens.NotificationsScreen
-import servando.contreras.buscadordecompaerosdeactividades.viewmodel.NotificacionesViewModel
 import servando.contreras.buscadordecompaerosdeactividades.screens.ExploreScreen
 import servando.contreras.buscadordecompaerosdeactividades.screens.ForgotPasswordScreen
 import servando.contreras.buscadordecompaerosdeactividades.screens.LoginScreen
 import servando.contreras.buscadordecompaerosdeactividades.screens.NewActivityScreen
-import servando.contreras.buscadordecompaerosdeactividades.screens.ParticipationDecision
+import servando.contreras.buscadordecompaerosdeactividades.screens.NotificationsScreen
 import servando.contreras.buscadordecompaerosdeactividades.screens.ParticipationRequestsScreen
 import servando.contreras.buscadordecompaerosdeactividades.screens.ProfileScreen
 import servando.contreras.buscadordecompaerosdeactividades.screens.RegisterScreen
 import servando.contreras.buscadordecompaerosdeactividades.screens.SettingsScreen
 import servando.contreras.buscadordecompaerosdeactividades.screens.StatisticsScreen
-import servando.contreras.buscadordecompaerosdeactividades.viewmodel.AjustesViewModel
+import servando.contreras.buscadordecompaerosdeactividades.utils.canUseBiometrics
+import servando.contreras.buscadordecompaerosdeactividades.utils.showBiometricPrompt
+import servando.contreras.buscadordecompaerosdeactividades.viewmodel.ActivityViewModel
+import servando.contreras.buscadordecompaerosdeactividades.viewmodel.AuthViewModel
 import servando.contreras.buscadordecompaerosdeactividades.viewmodel.EstadisticasViewModel
+import servando.contreras.buscadordecompaerosdeactividades.viewmodel.NotificacionesViewModel
 import servando.contreras.buscadordecompaerosdeactividades.viewmodel.PerfilViewModel
 import servando.contreras.buscadordecompaerosdeactividades.viewmodel.SesionViewModel
 
@@ -56,48 +61,68 @@ object Routes {
     fun activityDetail(id: Int) = "activity_detail/$id"
 }
 
-private val authRoutes = setOf(Routes.LOGIN, Routes.REGISTER, Routes.FORGOT)
-
 @Composable
 fun AppNavigation(
     darkTheme: Boolean = false,
     onDarkThemeChange: (Boolean) -> Unit = {}
 ) {
-    val ajustesViewModel: AjustesViewModel = viewModel()
+    val authViewModel: AuthViewModel = viewModel()
+    val activityViewModel: ActivityViewModel = viewModel()
     val perfilViewModel: PerfilViewModel = viewModel()
     val sesionViewModel: SesionViewModel = viewModel()
     val notificacionesViewModel: NotificacionesViewModel = viewModel()
-    val ajustes by ajustesViewModel.ajustes.collectAsStateWithLifecycle()
-    val noLeidas by notificacionesViewModel.noLeidas.collectAsStateWithLifecycle()
+
+    val activities by activityViewModel.activities.collectAsState()
     val profile by perfilViewModel.perfil.collectAsStateWithLifecycle()
     val history by perfilViewModel.historialReciente.collectAsStateWithLifecycle()
-    val sesion by sesionViewModel.estado.collectAsStateWithLifecycle()
-
-    val ajustesCargados = ajustes ?: return
-    val haySesion = ajustesCargados.usuarioActivoId != null
+    val noLeidas by notificacionesViewModel.noLeidas.collectAsStateWithLifecycle()
 
     val navController = rememberNavController()
-    val inicio = remember { if (haySesion) Routes.EXPLORE else Routes.LOGIN }
+    val context = LocalContext.current
+    val currentUserId = authViewModel.currentUser?.id
+    val biometricEnabled = authViewModel.biometricEnabled
+    LaunchedEffect(currentUserId) {
+        activityViewModel.setCurrentUser(currentUserId)
+    }
 
-    var elenaDecision by rememberSaveable { mutableStateOf(ParticipationDecision.PENDING) }
-    var diegoDecision by rememberSaveable { mutableStateOf(ParticipationDecision.PENDING) }
+    var loginError by remember { mutableStateOf<String?>(null) }
+    var registerError by remember { mutableStateOf<String?>(null) }
+    var forgotError by remember { mutableStateOf<String?>(null) }
     var unavailableSection by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun syncProfile() {
+        activityViewModel.setCurrentUser(authViewModel.currentUser?.id)
+        authViewModel.currentUser?.let { u ->
+            sesionViewModel.sincronizarCuenta(u.fullName, u.nickname, u.email, u.photoUri)
+        }
+    }
+
+    fun enterApp() {
+        syncProfile()
+        navController.navigate(Routes.EXPLORE) {
+            popUpTo(Routes.LOGIN) { inclusive = true }
+        }
+    }
+
+    fun logout() {
+        authViewModel.logout()
+        sesionViewModel.cerrarSesion()
+        activityViewModel.setCurrentUser(null)
+        navController.clearBackStack(Routes.CALENDAR)
+        navController.clearBackStack(Routes.PARTICIPATION_REQUESTS)
+        navController.clearBackStack(Routes.PROFILE)
+        navController.clearBackStack(Routes.NEW_ACTIVITY)
+        navController.clearBackStack(Routes.NOTIFICATIONS)
+        navController.navigate(Routes.LOGIN) {
+            popUpTo(navController.graph.id) { inclusive = true }
+        }
+    }
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route
     val mainRoutes = setOf(
         Routes.EXPLORE, Routes.CALENDAR, Routes.PARTICIPATION_REQUESTS, Routes.NEW_ACTIVITY, Routes.NOTIFICATIONS, Routes.PROFILE
     )
-
-    LaunchedEffect(haySesion) {
-        val actual = navController.currentDestination?.route ?: return@LaunchedEffect
-        val destino = when {
-            haySesion && actual in authRoutes -> Routes.EXPLORE
-            !haySesion && actual !in authRoutes -> Routes.LOGIN
-            else -> return@LaunchedEffect
-        }
-        navController.navigate(destino) { popUpTo(navController.graph.id) { inclusive = true } }
-    }
 
     fun openMainRoute(destination: String) {
         navController.navigate(destination) {
@@ -133,75 +158,126 @@ fun AppNavigation(
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = inicio,
+            startDestination = Routes.LOGIN,
             modifier = Modifier.padding(padding).consumeWindowInsets(padding)
         ) {
 
             composable(Routes.LOGIN) {
                 LoginScreen(
-                    error = sesion.error,
-                    cargando = sesion.cargando,
-                    onLogin = sesionViewModel::iniciarSesion,
-                    onClearError = sesionViewModel::limpiarError,
+                    onLogin = { email, password ->
+                        loginError = null
+                        authViewModel.login(
+                            email, password,
+                            onSuccess = { enterApp() },
+                            onError = { loginError = it }
+                        )
+                    },
+                    loginError = loginError,
                     onForgotPassword = { navController.navigate(Routes.FORGOT) },
-                    onBiometric = { },
-                    onRegister = {
-                        sesionViewModel.limpiarError()
-                        navController.navigate(Routes.REGISTER)
-                    }
+                    onBiometric = {
+                        val activity = context as? FragmentActivity
+                        when {
+                            !biometricEnabled ->
+                                loginError = "La biometría está desactivada en Configuración."
+                            activity == null || !canUseBiometrics(context) ->
+                                loginError = "Este dispositivo no tiene huella o rostro configurados."
+                            else -> showBiometricPrompt(
+                                activity,
+                                onSuccess = {
+                                    authViewModel.loginWithBiometric(
+                                        onSuccess = { enterApp() },
+                                        onError = { loginError = it }
+                                    )
+                                },
+                                onError = { loginError = it }
+                            )
+                        }
+                    },
+                    onRegister = { registerError = null; navController.navigate(Routes.REGISTER) }
                 )
             }
 
             composable(Routes.REGISTER) {
                 RegisterScreen(
-                    error = sesion.error,
-                    cargando = sesion.cargando,
-                    onBack = {
-                        sesionViewModel.limpiarError()
-                        navController.popBackStack()
-                    },
-                    onRegister = sesionViewModel::registrar,
-                    onClearError = sesionViewModel::limpiarError
+                    onBack = { navController.popBackStack() },
+                    registerError = registerError,
+                    onRegister = { name, nickname, gender, email, birth, password, photo, biometric ->
+                        registerError = null
+                        authViewModel.register(
+                            name, nickname, gender, email, birth, password, photo,
+                            onSuccess = {
+                                authViewModel.updateBiometric(biometric)
+                                enterApp()
+                            },
+                            onError = { registerError = it }
+                        )
+                    }
                 )
             }
 
             composable(Routes.FORGOT) {
                 ForgotPasswordScreen(
                     onBack = { navController.popBackStack() },
-                    onSend = { navController.popBackStack() }
+                    error = forgotError,
+                    onSend = { email, newPassword ->
+                        forgotError = null
+                        authViewModel.resetPassword(
+                            email, newPassword,
+                            onSuccess = { navController.popBackStack() },
+                            onError = { forgotError = it }
+                        )
+                    }
                 )
             }
 
             composable(Routes.EXPLORE) {
                 ExploreScreen(
+                    activities = activities,
+                    userName = profile?.fullName ?: authViewModel.currentUser?.fullName.orEmpty(),
                     onNewActivity = { navController.navigate(Routes.NEW_ACTIVITY) },
-                    firstName = profile?.firstName.orEmpty(),
-                    city = profile?.city.orEmpty(),
-                    initials = profile?.initials.orEmpty()
+                    onActivityClick = { navController.navigate(Routes.activityDetail(it)) },
+                    city = profile?.city.orEmpty()
                 )
             }
 
             composable(Routes.NEW_ACTIVITY) {
                 NewActivityScreen(
                     onBack = { navController.popBackStack() },
-                    onPublish = { navController.popBackStack() }
+                    onPublish = { title, category, description, dateTime, place ->
+                        activityViewModel.create(
+                            title, category, description, dateTime, place,
+                            organizer = authViewModel.currentUser?.fullName ?: "Yo",
+                            creatorId = authViewModel.currentUser?.id,
+                            onDone = { navController.popBackStack() }
+                        )
+                    }
                 )
             }
 
             composable(Routes.CALENDAR) {
+                val calendarActivities by activityViewModel.calendarActivities.collectAsState()
                 CalendarScreen(
-                    onBack = { navController.popBackStack() },
-                    onRequests = { navController.navigate(Routes.PARTICIPATION_REQUESTS) { launchSingleTop = true } }
+                    activities = calendarActivities,
+                    onBack = { if (!navController.popBackStack()) openMainRoute(Routes.EXPLORE) },
+                    onExplore = { openMainRoute(Routes.EXPLORE) },
+                    onOpenActivity = { navController.navigate(Routes.activityDetail(it)) },
+                    onRequests = { activityViewModel.refreshAvailableClock(); navController.navigate(Routes.PARTICIPATION_REQUESTS) { launchSingleTop = true } }
                 )
             }
 
             composable(Routes.PARTICIPATION_REQUESTS) {
+                val received by activityViewModel.receivedRequests.collectAsState()
+                val sent by activityViewModel.sentRequests.collectAsState()
+                val available by activityViewModel.availableActivities.collectAsState()
+                val busyReq by activityViewModel.busyRequestIds.collectAsState()
+                val busyAct by activityViewModel.busyActivityIds.collectAsState()
+                val feedback by activityViewModel.requestFeedback.collectAsState()
+                LaunchedEffect(currentUserId) { activityViewModel.refreshAvailableClock() }
                 ParticipationRequestsScreen(
-                    decisions = listOf(elenaDecision, diegoDecision),
-                    onDecision = { index, decision ->
-                        if (index == 0) elenaDecision = decision else diegoDecision = decision
-                    },
-                    onBack = { navController.popBackStack() }
+                    received, sent, available, busyReq, busyAct, feedback,
+                    activityViewModel::clearFeedback, activityViewModel::requestParticipation, activityViewModel::updateRequestStatus,
+                    { navController.navigate(Routes.activityDetail(it)) }, { openMainRoute(Routes.EXPLORE) },
+                    { if (!navController.popBackStack()) openMainRoute(Routes.CALENDAR) }
                 )
             }
 
@@ -240,7 +316,7 @@ fun AppNavigation(
                     onStatistics = { navController.navigate(Routes.STATISTICS) { launchSingleTop = true } },
                     onCalendar = { openMainRoute(Routes.CALENDAR) },
                     onNewActivity = { navController.navigate(Routes.NEW_ACTIVITY) },
-                    onLogout = sesionViewModel::cerrarSesion,
+                    onLogout = { logout() },
                     onUnavailable = { section -> unavailableSection = section }
                 )
             }
@@ -250,9 +326,9 @@ fun AppNavigation(
                 SettingsScreen(
                     profile = perfilActual,
                     darkTheme = darkTheme,
-                    biometricEnabled = ajustesCargados.biometria,
+                    biometricEnabled = biometricEnabled,
                     onDarkThemeChange = onDarkThemeChange,
-                    onBiometricChange = ajustesViewModel::cambiarBiometria,
+                    onBiometricChange = { authViewModel.updateBiometric(it) },
                     onSave = { updated, avisar ->
                         perfilViewModel.guardarPerfil(updated) { error ->
                             avisar(error)
@@ -260,7 +336,7 @@ fun AppNavigation(
                         }
                     },
                     onChangePassword = { navController.navigate(Routes.FORGOT) },
-                    onLogout = sesionViewModel::cerrarSesion,
+                    onLogout = { logout() },
                     onBack = { navController.popBackStack() }
                 )
             }
@@ -283,7 +359,26 @@ fun AppNavigation(
                 arguments = listOf(navArgument("activityId") { type = NavType.IntType })
             ) { backStackEntry ->
                 val id = backStackEntry.arguments?.getInt("activityId") ?: return@composable
-                ActivityDetailScreen(activityId = id, onBack = { navController.popBackStack() })
+                val user = authViewModel.currentUser
+                val activity by remember(id, user?.id) {
+                    activityViewModel.detail(id, user?.id)
+                }.collectAsState(initial = null)
+                ActivityDetailScreen(
+                    activity = activity,
+                    onBack = { navController.popBackStack() },
+                    onJoin = { user?.let { activityViewModel.join(id, it) } },
+                    onLeave = { user?.let { activityViewModel.leave(id, it.id) } },
+                    onEdit = { title, description, place ->
+                        user?.let { activityViewModel.edit(id, it.id, title, description, place) }
+                    },
+                    onDelete = {
+                        user?.let {
+                            activityViewModel.delete(id, it.id) {
+                                if (navController.currentBackStackEntry == backStackEntry) navController.popBackStack()
+                            }
+                        }
+                    }
+                )
             }
         }
     }

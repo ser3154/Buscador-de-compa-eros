@@ -25,7 +25,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -55,7 +54,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     var name by rememberSaveable { mutableStateOf(profile.fullName) }
     var username by rememberSaveable { mutableStateOf(profile.username) }
-    var email by rememberSaveable { mutableStateOf(profile.email) }
+    val email = profile.email
     var city by rememberSaveable { mutableStateOf(profile.city) }
     var bio by rememberSaveable { mutableStateOf(profile.bio) }
     var interests by rememberSaveable { mutableStateOf(profile.interests) }
@@ -67,7 +66,7 @@ fun SettingsScreen(
 
     val nameError = Validar.nombre(name)
     val usernameError = Validar.usuario(username)
-    val emailError = Validar.correo(email)
+    val cityError = Validar.requerido(city, "tu ciudad")
     val photo = rememberProfilePhoto(photoUri)
 
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
@@ -131,13 +130,16 @@ fun SettingsScreen(
                 isError = showErrors && usernameError != null,
                 helper = if (showErrors && usernameError != null) usernameError else "Minúsculas, números, punto y guion bajo."
             )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Correo electrónico", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = PlanningColors.ink)
+                Text(email, fontSize = 17.sp, color = PlanningColors.ink)
+                Text("Es el correo con el que inicias sesión.", fontSize = 14.sp, color = PlanningColors.muted)
+            }
             CoincideTextField(
-                "Correo electrónico", email, { email = Filtro.correo(it); saveError = null },
-                keyboardType = KeyboardType.Email,
-                isError = showErrors && emailError != null,
-                helper = if (showErrors) emailError else null
+                "Ciudad", city, { city = Filtro.lugar(it, 50) }, "Madrid, España",
+                isError = showErrors && cityError != null,
+                helper = if (showErrors) cityError else null
             )
-            CoincideTextField("Ciudad", city, { city = Filtro.lugar(it, 50) }, "Madrid, España")
             CoincideTextArea(
                 "Biografía o descripción", bio, { bio = Filtro.textoLibre(it, 150) },
                 helper = "Cuenta qué planes te gustan. ${bio.length}/150"
@@ -177,7 +179,7 @@ fun SettingsScreen(
             saveError?.let { Text(it, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.error) }
             PlanningAction("Guardar cambios", {
                 showErrors = true
-                if (nameError == null && usernameError == null && emailError == null) {
+                if (nameError == null && usernameError == null && cityError == null) {
                     val updated = profile.copy(
                         fullName = name.trim(),
                         username = username,

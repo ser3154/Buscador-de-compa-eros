@@ -391,7 +391,7 @@ private fun HistoryTile(activity: PastActivity, modifier: Modifier, onClick: () 
 
 @Composable
 private fun UpcomingTab(onCalendar: () -> Unit) {
-    val plan = SampleData.plans.first()
+    val plan = SampleData.activities.firstOrNull { it.id == 2 } ?: SampleData.activities.first()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Próximas actividades", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
@@ -400,7 +400,7 @@ private fun UpcomingTab(onCalendar: () -> Unit) {
             }
         }
         ActivityPost(
-            category = plan.category, date = plan.date, title = plan.title, place = plan.place,
+            category = plan.category, date = "${plan.date} · ${plan.time}", title = plan.title, place = plan.place,
             organizer = "Andrea López", participants = "3 de 6 participantes", price = "$60–$120 MXN"
         )
     }

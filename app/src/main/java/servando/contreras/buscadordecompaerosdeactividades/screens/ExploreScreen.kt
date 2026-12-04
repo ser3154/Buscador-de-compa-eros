@@ -3,6 +3,7 @@ package servando.contreras.buscadordecompaerosdeactividades.screens
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
@@ -23,24 +24,32 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import servando.contreras.buscadordecompaerosdeactividades.R
 import servando.contreras.buscadordecompaerosdeactividades.componenets.CategoryChip
-import servando.contreras.buscadordecompaerosdeactividades.data.Plan
+import servando.contreras.buscadordecompaerosdeactividades.data.ActivityItem
 import servando.contreras.buscadordecompaerosdeactividades.data.SampleData
+import servando.contreras.buscadordecompaerosdeactividades.data.initialsOf
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.*
+
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ExploreScreen(
+    activities: List<ActivityItem>,
+    userName: String,
     onNewActivity: () -> Unit,
-    firstName: String = "",
-    city: String = "",
-    initials: String = ""
+    onActivityClick: (Int) -> Unit,
+    city: String = ""
 ){
     var search by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Todo") }
 
     val categories = SampleData.filterCategories
-    val plans = SampleData.plans
+    val filteredActivities = activities.filter { activity ->
+        (selectedCategory == "Todo" || activity.category == selectedCategory) &&
+            activity.title.contains(search.trim(), ignoreCase = true)
+    }
+
     Scaffold(
         containerColor = CoincideBackground,
         floatingActionButton = {
@@ -59,8 +68,9 @@ fun ExploreScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = 24.dp, vertical = 12.dp)
         ) {
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -77,7 +87,10 @@ fun ExploreScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text(if (firstName.isBlank()) "Hola" else "Hola, $firstName", fontSize = 14.sp, color = CoincideHint)
+                    Text(
+                        if (userName.isBlank()) "Hola" else "Hola, ${userName.substringBefore(" ")}",
+                        fontSize = 14.sp, color = CoincideHint
+                    )
                     if (city.isNotBlank()) {
                         Text(city, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
                     }
@@ -89,12 +102,13 @@ fun ExploreScreen(
                         .background(CoincideSoft),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(initials, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = CoincideTeal)
+                    Text(initialsOf(userName).ifEmpty { "?" }, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = CoincideTeal)
                 }
             }
 
             Spacer(Modifier.height(14.dp))
-            Text("Hay un plan contigo.", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+            Text("Hay un plan contigo.", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+
             Spacer(Modifier.height(14.dp))
 
             OutlinedTextField(
@@ -140,12 +154,20 @@ fun ExploreScreen(
             Spacer(Modifier.height(20.dp))
             Text("Cerca de ti", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
             Spacer(Modifier.height(2.dp))
-            Text("${plans.size} planes · por cercanía", fontSize = 14.sp, color = CoincideHint)
+            Text(
+                "${filteredActivities.size} ${if (filteredActivities.size == 1) "plan" else "planes"} · por cercanía",
+                fontSize = 14.sp,
+                color = CoincideHint
+            )
             Spacer(Modifier.height(12.dp))
 
-            plans.forEach { plan ->
-                PlanCard(plan)
-                Spacer(Modifier.height(14.dp))
+            if (filteredActivities.isEmpty()) {
+                Text("No encontramos actividades con esos filtros.", fontSize = 16.sp, color = CoincideHint)
+            } else {
+                filteredActivities.forEach { activity ->
+                    ActivityCard(activity, onClick = { onActivityClick(activity.id) })
+                    Spacer(Modifier.height(14.dp))
+                }
             }
 
             Spacer(Modifier.height(60.dp))
@@ -154,19 +176,22 @@ fun ExploreScreen(
 }
 
 @Composable
-private fun PlanCard(plan: Plan) {
+private fun ActivityCard(activity: ActivityItem, onClick: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
+    val imageRes = activity.imageRes ?: if (activity.id == 2) R.drawable.profile_cafe_apuntes else null
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
+            .clickable{ onClick()}
+
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, CoincideBorder, shape)
     ) {
-        if (plan.imageRes != null) {
+        if (imageRes != null) {
             Image(
-                painter = painterResource(plan.imageRes),
-                contentDescription = null,
+                painter = painterResource(imageRes),
+                contentDescription = "Personas realizando la actividad ${activity.title}",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -181,14 +206,14 @@ private fun PlanCard(plan: Plan) {
             )
         }
 
-        Column(modifier = Modifier.padding(12.dp)) {
-            CategoryChip(plan.category)
+        Column(modifier = Modifier.padding(16.dp)) {
+            CategoryChip(activity.category)
             Spacer(Modifier.height(10.dp))
-            Text(plan.date, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = CoincideTeal)
+            Text("${activity.date} · ${activity.time}", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = CoincideTeal)
             Spacer(Modifier.height(4.dp))
-            Text(plan.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+            Text(activity.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
             Spacer(Modifier.height(2.dp))
-            Text(plan.place, fontSize = 14.sp, color = CoincideHint)
+            Text("${activity.place} · ${activity.distance}", fontSize = 14.sp, color = CoincideHint)
         }
     }
 }

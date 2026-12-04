@@ -15,10 +15,12 @@ import servando.contreras.buscadordecompaerosdeactividades.data.EstadoSolicitud
 import servando.contreras.buscadordecompaerosdeactividades.data.Notificacion
 import servando.contreras.buscadordecompaerosdeactividades.data.NuevaCuenta
 import servando.contreras.buscadordecompaerosdeactividades.data.TipoNotificacion
+import java.time.LocalDate
 import java.time.LocalDateTime
 import servando.contreras.buscadordecompaerosdeactividades.data.PastActivity
 import servando.contreras.buscadordecompaerosdeactividades.data.UserProfile
 import servando.contreras.buscadordecompaerosdeactividades.utilities.Contrasenas
+import servando.contreras.buscadordecompaerosdeactividades.utilities.Filtro
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CoincideRepositorio(private val db: AppDatabase) {
@@ -55,18 +57,50 @@ class CoincideRepositorio(private val db: AppDatabase) {
         if (usuarioDao.buscarPorCorreo(correo) != null) return "Ya existe una cuenta con ese correo."
         if (usuarioDao.buscarPorUsuario(cuenta.usuario) != null) return "Ese nombre de usuario ya está en uso."
         val id = crearUsuario(cuenta.copy(correo = correo))
-        val nombre = cuenta.nombreCompleto.trim().substringBefore(" ")
+        darBienvenida(id, cuenta.nombreCompleto)
+        abrirSesion(id)
+        return null
+    }
+
+    suspend fun sincronizarCuenta(nombre: String, usuario: String, correo: String, fotoUri: String?) {
+        val email = correo.trim().lowercase()
+        if (email.isBlank()) return
+        val existente = usuarioDao.buscarPorCorreo(email)
+        val id = if (existente != null) {
+            if (fotoUri != null && existente.fotoUri == null) usuarioDao.actualizar(existente.copy(fotoUri = fotoUri))
+            existente.id
+        } else {
+            var nick = Filtro.usuario(usuario).ifBlank { Filtro.usuario(email.substringBefore("@")) }.ifBlank { "usuario" }
+            if (usuarioDao.buscarPorUsuario(nick) != null) nick = "$nick.${System.currentTimeMillis() % 10_000}"
+            val nuevoId = usuarioDao.insertar(
+                UsuarioEntity(
+                    nombreCompleto = nombre.trim(),
+                    usuario = nick,
+                    correo = email,
+                    genero = "",
+                    fechaNacimiento = LocalDate.now(),
+                    hashContrasena = "",
+                    sal = "",
+                    fotoUri = fotoUri
+                )
+            )
+            darBienvenida(nuevoId, nombre)
+            nuevoId
+        }
+        abrirSesion(id)
+    }
+
+    private suspend fun darBienvenida(usuarioId: Long, nombreCompleto: String) {
+        val nombre = nombreCompleto.trim().substringBefore(" ")
         notificacionDao.insertar(
             NotificacionEntity(
-                usuarioId = id,
+                usuarioId = usuarioId,
                 tipo = TipoNotificacion.BIENVENIDA,
                 titulo = "¡Te damos la bienvenida a Coincide, $nombre!",
                 mensaje = "Completa tu perfil: añade tu foto, tu ciudad y tus intereses.",
                 fechaHora = LocalDateTime.now()
             )
         )
-        abrirSesion(id)
-        return null
     }
 
     suspend fun iniciarSesion(correo: String, contrasena: String): String? {

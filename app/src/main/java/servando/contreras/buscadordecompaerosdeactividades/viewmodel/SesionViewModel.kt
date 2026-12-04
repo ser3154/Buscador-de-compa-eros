@@ -32,6 +32,10 @@ class SesionViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch { repositorio.cerrarSesion() }
     }
 
+    fun sincronizarCuenta(nombre: String, usuario: String, correo: String, fotoUri: String?) {
+        viewModelScope.launch { repositorio.sincronizarCuenta(nombre, usuario, correo, fotoUri) }
+    }
+
     fun limpiarError() {
         _estado.value = _estado.value.copy(error = null)
     }

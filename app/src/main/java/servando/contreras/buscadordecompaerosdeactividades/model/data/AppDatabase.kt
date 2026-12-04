@@ -39,7 +39,7 @@ abstract class AppDatabase : RoomDatabase() {
 
         fun obtener(context: Context): AppDatabase =
             instancia ?: synchronized(this) {
-                instancia ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "coincide.db")
+                instancia ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "coincide_perfil.db")
                     .addMigrations(MIGRACION_2_3)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
