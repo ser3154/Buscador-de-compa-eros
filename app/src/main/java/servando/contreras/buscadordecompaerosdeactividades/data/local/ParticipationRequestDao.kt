@@ -96,6 +96,12 @@ interface ParticipationRequestDao {
     @Query("SELECT * FROM participation_requests WHERE activityId = :activityId AND requesterId = :requesterId")
     suspend fun findByActivityAndRequester(activityId: Int, requesterId: Int): ParticipationRequestEntity?
 
+    @Query("SELECT status FROM participation_requests WHERE activityId = :activityId AND requesterId = :requesterId LIMIT 1")
+    fun observeStatus(activityId: Int, requesterId: Int?): Flow<String?>
+
+    @Query("DELETE FROM participation_requests WHERE id = :requestId")
+    suspend fun deleteRequest(requestId: Int)
+
     @Query("UPDATE participation_requests SET status = :newStatus WHERE id = :requestId AND status = :expectedStatus")
     suspend fun updateStatusIfMatches(requestId: Int, expectedStatus: String, newStatus: String): Int
 
