@@ -17,6 +17,6 @@ fun HomeScreen() {
         modifier = Modifier.fillMaxSize().background(CoincideBackground),
         contentAlignment = Alignment.Center
     ) {
-        Text("Explorar (próximamente)", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+        Text("Explorar (próximamente)", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
     }
 }

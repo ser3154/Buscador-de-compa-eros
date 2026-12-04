@@ -32,15 +32,14 @@ import servando.contreras.buscadordecompaerosdeactividades.data.ActivityHistory
 import servando.contreras.buscadordecompaerosdeactividades.data.MonthStat
 import servando.contreras.buscadordecompaerosdeactividades.data.PeriodStats
 import servando.contreras.buscadordecompaerosdeactividades.data.initialsOf
+import servando.contreras.buscadordecompaerosdeactividades.data.statsFor
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.BuscadorDeCompañerosDeActividadesTheme
+import servando.contreras.buscadordecompaerosdeactividades.viewmodel.EstadisticasUiState
+import servando.contreras.buscadordecompaerosdeactividades.viewmodel.PeriodoEstadisticas
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlin.math.min
-
-private enum class StatsPeriod(val label: String) {
-    WEEK("7 días"), MONTH("30 días"), QUARTER("3 meses"), YEAR("Este año"), CUSTOM("Personalizado")
-}
 
 private val monthShort = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
 private val monthLong = listOf(
@@ -55,21 +54,16 @@ private fun plans(n: Int) = if (n == 1) "1 plan" else "$n planes"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun StatisticsScreen(onBack: () -> Unit) {
-    val today = ActivityHistory.today
-    var period by rememberSaveable { mutableStateOf(StatsPeriod.QUARTER) }
-    var customStart by rememberSaveable { mutableStateOf(today.minusDays(13).toString()) }
-    var customEnd by rememberSaveable { mutableStateOf(today.toString()) }
+fun StatisticsScreen(
+    state: EstadisticasUiState,
+    onPeriodChange: (PeriodoEstadisticas) -> Unit,
+    onCustomRange: (LocalDate, LocalDate) -> Unit,
+    onBack: () -> Unit
+) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
-
-    val (start, end) = when (period) {
-        StatsPeriod.WEEK -> today.minusDays(6) to today
-        StatsPeriod.MONTH -> today.minusDays(29) to today
-        StatsPeriod.QUARTER -> today.minusMonths(3).plusDays(1) to today
-        StatsPeriod.YEAR -> today.withDayOfYear(1) to today
-        StatsPeriod.CUSTOM -> LocalDate.parse(customStart) to LocalDate.parse(customEnd)
-    }
-    val stats = remember(start, end) { ActivityHistory.statsFor(start, end) }
+    val start = state.inicio
+    val end = state.fin
+    val stats = state.stats
 
     Column(
         Modifier
@@ -79,7 +73,6 @@ fun StatisticsScreen(onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp)
     ) {
-        // Cabecera
         Row(
             Modifier.fillMaxWidth().padding(top = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -96,7 +89,7 @@ fun StatisticsScreen(onBack: () -> Unit) {
                     Icon(painterResource(R.drawable.stats_arrow_left), null, Modifier.size(20.dp), tint = PlanningColors.teal)
                 }
             }
-            Text("coincide.", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = PlanningColors.teal)
+            Text("coincide.", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = PlanningColors.teal)
         }
         Spacer(Modifier.height(22.dp))
         Text(
@@ -104,16 +97,15 @@ fun StatisticsScreen(onBack: () -> Unit) {
             fontWeight = FontWeight.ExtraBold, color = PlanningColors.ink
         )
         Spacer(Modifier.height(8.dp))
-        Text("Así se ve tu vida social en coincide.", fontSize = 14.sp, color = PlanningColors.muted)
+        Text("Así se ve tu vida social en coincide.", fontSize = 16.sp, color = PlanningColors.muted)
         Spacer(Modifier.height(24.dp))
 
-        // Filtros por fecha
-        Text("¿Qué periodo quieres ver?", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = PlanningColors.muted)
+        Text("¿Qué periodo quieres ver?", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = PlanningColors.muted)
         Spacer(Modifier.height(12.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatsPeriod.entries.forEach { option ->
-                PeriodChip(option.label, selected = option == period) {
-                    if (option == StatsPeriod.CUSTOM) showPicker = true else period = option
+            PeriodoEstadisticas.entries.forEach { option ->
+                PeriodChip(option.etiqueta, selected = option == state.periodo) {
+                    if (option == PeriodoEstadisticas.PERSONALIZADO) showPicker = true else onPeriodChange(option)
                 }
             }
         }
@@ -129,7 +121,7 @@ fun StatisticsScreen(onBack: () -> Unit) {
                 Icon(painterResource(R.drawable.stats_calendar_days), null, Modifier.size(18.dp), tint = PlanningColors.primary)
                 Text(
                     "${start.short()} – ${end.short()}", Modifier.weight(1f),
-                    fontSize = 14.sp, fontWeight = FontWeight.Medium, color = PlanningColors.ink
+                    fontSize = 16.sp, fontWeight = FontWeight.Medium, color = PlanningColors.ink
                 )
                 Icon(painterResource(R.drawable.stats_chevron_down), "Elegir fechas", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.outline)
             }
@@ -149,11 +141,10 @@ fun StatisticsScreen(onBack: () -> Unit) {
 
     if (showPicker) {
         PeriodPickerDialog(
-            start = start, end = end, today = today,
+            start = start, end = end, today = ActivityHistory.today,
             onDismiss = { showPicker = false },
             onConfirm = { from, to ->
-                customStart = from.toString(); customEnd = to.toString()
-                period = StatsPeriod.CUSTOM
+                onCustomRange(from, to)
                 showPicker = false
             }
         )
@@ -172,14 +163,13 @@ private fun PeriodChip(label: String, selected: Boolean, onClick: () -> Unit) {
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
         Text(
-            label, fontSize = 12.sp,
+            label, fontSize = 15.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = if (selected) PlanningColors.teal else PlanningColors.muted
         )
     }
 }
 
-/** Etiqueta «+4 vs. periodo anterior». Si baja, la flecha apunta hacia abajo. */
 @Composable
 private fun TrendBadge(difference: Int, suffix: String = "") {
     val sign = when {
@@ -197,7 +187,7 @@ private fun TrendBadge(difference: Int, suffix: String = "") {
             Modifier.size(13.dp).graphicsLayer { if (difference < 0) scaleY = -1f },
             tint = PlanningColors.teal
         )
-        Text("$sign$suffix", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
+        Text("$sign$suffix", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
     }
 }
 
@@ -222,7 +212,7 @@ private fun StatsCard(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 private fun CardTitle(text: String) {
-    Text(text, fontSize = 18.sp, lineHeight = 22.sp, letterSpacing = (-0.4).sp, fontWeight = FontWeight.ExtraBold, color = PlanningColors.ink)
+    Text(text, fontSize = 20.sp, lineHeight = 25.sp, letterSpacing = (-0.4).sp, fontWeight = FontWeight.ExtraBold, color = PlanningColors.ink)
 }
 
 @Composable
@@ -239,8 +229,8 @@ private fun TotalCard(stats: PeriodStats) {
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Actividades realizadas", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = muted)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Actividades realizadas", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = muted)
             TrendBadge(stats.total - stats.previousTotal, " vs. periodo anterior")
         }
         Text(
@@ -265,10 +255,10 @@ private fun TotalCard(stats: PeriodStats) {
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Dot(dot, 8)
-                        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = muted)
+                        Text(label, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = muted)
                     }
                     Text("$count", fontSize = 26.sp, lineHeight = 30.sp, letterSpacing = (-0.5).sp, fontWeight = FontWeight.ExtraBold, color = strong)
-                    Text("${stats.percentOf(count)} % del total", fontSize = 11.sp, color = faint)
+                    Text("${stats.percentOf(count)} % del total", fontSize = 14.sp, color = faint)
                 }
             }
         }
@@ -288,7 +278,7 @@ private fun CategoryCard(stats: PeriodStats) {
     StatsCard {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             CardTitle("Por categoría")
-            Text("${stats.total} en total", fontSize = 12.sp, color = PlanningColors.muted)
+            Text("${stats.total} en total", fontSize = 15.sp, color = PlanningColors.muted)
         }
         stats.categories.forEach { item ->
             val color = categoryColor(item.category)
@@ -296,9 +286,9 @@ private fun CategoryCard(stats: PeriodStats) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Dot(color, 10)
-                        Text(item.category, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = PlanningColors.ink)
+                        Text(item.category, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = PlanningColors.ink)
                     }
-                    Text("${item.count} · ${item.percent} %", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = PlanningColors.muted)
+                    Text("${item.count} · ${item.percent} %", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = PlanningColors.muted)
                 }
                 Box(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface)) {
                     Box(Modifier.fillMaxWidth(item.count / max.toFloat()).fillMaxHeight().clip(CircleShape).background(color))
@@ -313,7 +303,7 @@ private fun MonthlyCard(months: List<MonthStat>) {
     val joinedColor = PlanningColors.primary
     val organizedColor = MaterialTheme.colorScheme.tertiaryContainer
     val maxMonth = months.maxOfOrNull { it.total }?.coerceAtLeast(1) ?: 1
-    val unit = min(16f, 112f / maxMonth) // 16 dp por plan, como en el diseño, sin salirse de la gráfica
+    val unit = min(16f, 112f / maxMonth)
     val best = months.maxByOrNull { it.total }
 
     StatsCard {
@@ -323,7 +313,7 @@ private fun MonthlyCard(months: List<MonthStat>) {
                 listOf("Me uní" to joinedColor, "Organizadas" to organizedColor).forEach { (label, color) ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Dot(color, 8)
-                        Text(label, fontSize = 11.sp, color = PlanningColors.muted)
+                        Text(label, fontSize = 14.sp, color = PlanningColors.muted)
                     }
                 }
             }
@@ -341,7 +331,7 @@ private fun MonthlyCard(months: List<MonthStat>) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text("${month.total}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
+                    Text("${month.total}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
                     Column(Modifier.widthIn(max = 40.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         val both = month.joined > 0 && month.organized > 0
                         if (month.joined > 0) {
@@ -358,7 +348,7 @@ private fun MonthlyCard(months: List<MonthStat>) {
                     }
                     Text(
                         monthShort[month.month.monthValue - 1].replaceFirstChar { it.uppercase() },
-                        fontSize = 12.sp, color = PlanningColors.muted, maxLines = 1
+                        fontSize = if (months.size > 6) 12.sp else 15.sp, color = PlanningColors.muted, maxLines = 1
                     )
                 }
             }
@@ -367,7 +357,7 @@ private fun MonthlyCard(months: List<MonthStat>) {
         Text(
             if (best == null || best.total == 0) "Aún no hay actividades en este periodo."
             else "${monthLong[best.month.monthValue - 1].replaceFirstChar { it.uppercase() }} fue tu mes más activo, con ${plans(best.total)}.",
-            fontSize = 12.sp, color = PlanningColors.muted
+            fontSize = 15.sp, color = PlanningColors.muted
         )
     }
 }
@@ -390,7 +380,7 @@ private fun ConnectionsCard(stats: PeriodStats) {
             Text(
                 if (people.size == 1) "persona nueva en tu círculo durante este periodo"
                 else "personas nuevas en tu círculo durante este periodo",
-                Modifier.weight(1f), fontSize = 13.sp, lineHeight = 18.sp, color = PlanningColors.muted
+                Modifier.weight(1f), fontSize = 16.sp, lineHeight = 22.sp, color = PlanningColors.muted
             )
         }
         if (people.isNotEmpty()) {
@@ -411,7 +401,7 @@ private fun ConnectionsCard(stats: PeriodStats) {
                                 .border(2.dp, PlanningColors.border, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = color)
+                            Text(label, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = color)
                         }
                     }
             }
@@ -420,11 +410,11 @@ private fun ConnectionsCard(stats: PeriodStats) {
             HorizontalDivider(color = PlanningColors.border)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(40.dp).clip(CircleShape).background(PlanningColors.soft), contentAlignment = Alignment.Center) {
-                    Text(initialsOf(name), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PlanningColors.teal)
+                    Text(initialsOf(name), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = PlanningColors.teal)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Con quien más coincides", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = PlanningColors.muted)
-                    Text("$name · ${plans(together)} juntos", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = PlanningColors.ink)
+                    Text("Con quien más coincides", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = PlanningColors.muted)
+                    Text("$name · ${plans(together)} juntos", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = PlanningColors.ink)
                 }
             }
         }
@@ -486,7 +476,10 @@ private fun PeriodPickerDialog(
 @Preview(showBackground = true, widthDp = 402, heightDp = 1600)
 @Composable
 private fun StatisticsScreenPreview() {
+    val today = ActivityHistory.today
+    val start = today.minusMonths(3).plusDays(1)
+    val state = EstadisticasUiState(PeriodoEstadisticas.TRES_MESES, start, today, ActivityHistory.items.statsFor(start, today))
     BuscadorDeCompañerosDeActividadesTheme(darkTheme = false) {
-        StatisticsScreen(onBack = {})
+        StatisticsScreen(state, onPeriodChange = {}, onCustomRange = { _, _ -> }, onBack = {})
     }
 }

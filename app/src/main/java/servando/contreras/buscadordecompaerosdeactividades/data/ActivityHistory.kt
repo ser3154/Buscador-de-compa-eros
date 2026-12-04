@@ -5,7 +5,6 @@ import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
-/** Actividad a la que la persona ya asistió (organizada por ella o a la que se unió). */
 data class PastActivity(
     val date: LocalDate,
     val title: String,
@@ -34,10 +33,6 @@ data class PeriodStats(
     fun percentOf(count: Int) = if (total == 0) 0 else (count * 100f / total).roundToInt()
 }
 
-/**
- * Historial de demostración. La fecha de referencia es el 15 de octubre de 2026,
- * así que «3 meses» (16 jul – 15 oct) da los mismos números que el diseño.
- */
 object ActivityHistory {
     val today: LocalDate = LocalDate.of(2026, 10, 15)
 
@@ -47,7 +42,6 @@ object ActivityHistory {
         PastActivity(LocalDate.parse(date), title, category, organized, people.toList())
 
     val items: List<PastActivity> = listOf(
-        // Antes del 15 de abril
         a("2026-01-11", "Carrera de año nuevo", "Deporte", false, "Marcos Ruiz"),
         a("2026-01-24", "Brunch de los sábados", "Social", false, "Elena Torres"),
         a("2026-02-07", "Club de lectura en la biblioteca", "Estudio", false, "Elena Torres"),
@@ -56,7 +50,6 @@ object ActivityHistory {
         a("2026-03-22", "Ruta por la Casa de Campo", "Deporte", false, "Marcos Ruiz"),
         a("2026-04-04", "Noche de juegos de mesa", "Social", true, "Marcos Ruiz", "Elena Torres"),
         a("2026-04-10", "Intercambio de idiomas", "Estudio", false, "Elena Torres"),
-        // 15 abr – 15 jul (periodo anterior a «3 meses»)
         a("2026-04-18", "Yoga en el parque", "Deporte", false, "Nora Vidal"),
         a("2026-04-26", "Estudio de oposiciones", "Estudio", false, "Marcos Ruiz"),
         a("2026-05-03", "Fotografía urbana", "Hobby", false, "Hugo Díaz"),
@@ -71,7 +64,6 @@ object ActivityHistory {
         a("2026-07-04", "Natación al aire libre", "Deporte", false, "Nora Vidal"),
         a("2026-07-08", "Cine de verano", "Hobby", true, "Teresa Soto", "Hugo Díaz"),
         a("2026-07-12", "Terraceo con amigos", "Social", false, "Marcos Ruiz"),
-        // 16 jul – 15 oct («3 meses»)
         a("2026-07-19", "Kilómetros al amanecer", "Deporte", false, "Andrea López"),
         a("2026-07-26", "Apuntes compartidos", "Estudio", false, "Diego Ruiz"),
         a("2026-08-02", "Senderismo en La Pedriza", "Deporte", false, "Andrea López", "Carla Núñez"),
@@ -92,58 +84,57 @@ object ActivityHistory {
         a("2026-10-13", "Bici por la Casa de Campo", "Deporte", false, "Sofía García")
     )
 
-    /** Primera vez que coincidiste con cada persona. */
-    private val firstMet: Map<String, LocalDate> = items.sortedBy { it.date }
+}
+
+fun List<PastActivity>.between(start: LocalDate, end: LocalDate) = filter { it.date in start..end }
+
+fun List<PastActivity>.statsFor(start: LocalDate, end: LocalDate): PeriodStats {
+    val firstMet: Map<String, LocalDate> = sortedBy { it.date }
         .flatMap { activity -> activity.people.map { it to activity.date } }
         .groupBy({ it.first }, { it.second })
         .mapValues { (_, dates) -> dates.first() }
 
-    fun between(start: LocalDate, end: LocalDate) = items.filter { it.date in start..end }
+    val inRange = between(start, end)
+    val days = ChronoUnit.DAYS.between(start, end) + 1
+    val previousEnd = start.minusDays(1)
+    val previousStart = previousEnd.minusDays(days - 1)
 
-    fun statsFor(start: LocalDate, end: LocalDate): PeriodStats {
-        val inRange = between(start, end)
-        val days = ChronoUnit.DAYS.between(start, end) + 1
-        val previousEnd = start.minusDays(1)
-        val previousStart = previousEnd.minusDays(days - 1)
-
-        val total = inRange.size
-        val organized = inRange.count { it.organized }
-        val categories = categories.map { category ->
-            val count = inRange.count { it.category == category }
-            CategoryStat(category, count, if (total == 0) 0 else (count * 100f / total).roundToInt())
-        }
-
-        val months = generateSequence(YearMonth.from(start)) { it.plusMonths(1) }
-            .takeWhile { it <= YearMonth.from(end) }
-            .map { month ->
-                val ofMonth = inRange.filter { YearMonth.from(it.date) == month }
-                MonthStat(month, ofMonth.count { !it.organized }, ofMonth.count { it.organized })
-            }.toList().takeLast(12)
-
-        val newPeople = firstMet.filterValues { it in start..end }.entries
-            .sortedBy { it.value }.map { it.key }
-        val previousNewPeople = firstMet.values.count { it in previousStart..previousEnd }
-
-        val topCompanion = inRange.flatMap { it.people }
-            .groupingBy { it }.eachCount()
-            .maxWithOrNull(compareBy<Map.Entry<String, Int>> { it.value }
-                .thenByDescending { firstMet[it.key] })
-            ?.toPair()
-
-        return PeriodStats(
-            total = total,
-            organized = organized,
-            joined = total - organized,
-            previousTotal = between(previousStart, previousEnd).size,
-            categories = categories,
-            months = months,
-            newPeople = newPeople,
-            previousNewPeople = previousNewPeople,
-            topCompanion = topCompanion
-        )
+    val total = inRange.size
+    val organized = inRange.count { it.organized }
+    val categories = ActivityHistory.categories.map { category ->
+        val count = inRange.count { it.category == category }
+        CategoryStat(category, count, if (total == 0) 0 else (count * 100f / total).roundToInt())
     }
+
+    val months = generateSequence(YearMonth.from(start)) { it.plusMonths(1) }
+        .takeWhile { it <= YearMonth.from(end) }
+        .map { month ->
+            val ofMonth = inRange.filter { YearMonth.from(it.date) == month }
+            MonthStat(month, ofMonth.count { !it.organized }, ofMonth.count { it.organized })
+        }.toList().takeLast(12)
+
+    val newPeople = firstMet.filterValues { it in start..end }.entries
+        .sortedBy { it.value }.map { it.key }
+    val previousNewPeople = firstMet.values.count { it in previousStart..previousEnd }
+
+    val topCompanion = inRange.flatMap { it.people }
+        .groupingBy { it }.eachCount()
+        .maxWithOrNull(compareBy<Map.Entry<String, Int>> { it.value }
+            .thenByDescending { firstMet[it.key] })
+        ?.toPair()
+
+    return PeriodStats(
+        total = total,
+        organized = organized,
+        joined = total - organized,
+        previousTotal = between(previousStart, previousEnd).size,
+        categories = categories,
+        months = months,
+        newPeople = newPeople,
+        previousNewPeople = previousNewPeople,
+        topCompanion = topCompanion
+    )
 }
 
-/** Iniciales de un nombre: «Andrea López» → «AL». */
 fun initialsOf(name: String) = name.split(" ").filter { it.isNotBlank() }.take(2)
     .joinToString("") { it.first().uppercase() }

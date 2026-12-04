@@ -72,8 +72,8 @@ fun ParticipationRequestsScreen(
             Text(
                 "Acepta solicitudes o únete a nuevas actividades.",
                 color = PlanningColors.muted,
-                fontSize = 13.sp,
-                lineHeight = 19.sp
+                fontSize = 16.sp,
+                lineHeight = 23.sp
             )
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -182,15 +182,15 @@ private fun ReceivedRequestsSection(
                 ) {
                     Text(
                         initialsOf(request.requesterName).ifEmpty { "?" },
-                        fontSize = 12.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(request.requesterName, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = PlanningColors.ink)
+                    Text(request.requesterName, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, color = PlanningColors.ink)
                     if (request.requesterNickname.isNotBlank()) {
-                        Text("@${request.requesterNickname}", fontSize = 12.sp, color = PlanningColors.muted)
+                        Text("@${request.requesterNickname}", fontSize = 15.sp, color = PlanningColors.muted)
                     }
                 }
             }
@@ -216,7 +216,7 @@ private fun ReceivedRequestsSection(
                         "Solicitud rechazada. El cupo no cambió."
                     },
                     color = PlanningColors.muted,
-                    fontSize = 12.sp
+                    fontSize = 15.sp
                 )
                 PlanningAction(
                     label = if (isBusy) "Actualizando..." else "Deshacer",
@@ -261,7 +261,7 @@ private fun SentAndAvailableSection(
                         ParticipationStatus.REJECTED -> "El organizador rechazó esta solicitud."
                     },
                     color = PlanningColors.muted,
-                    fontSize = 12.sp
+                    fontSize = 15.sp
                 )
                 PlanningAction("Ver actividad", { onOpenActivity(request.activityId) })
             }
@@ -270,7 +270,7 @@ private fun SentAndAvailableSection(
 
     HorizontalDivider(color = PlanningColors.border)
     SectionTitle("Actividades disponibles")
-    Text("Actividades a las que puedes unirte.", color = PlanningColors.muted, fontSize = 13.sp)
+    Text("Actividades a las que puedes unirte.", color = PlanningColors.muted, fontSize = 16.sp)
 
     if (availableActivities.isEmpty()) {
         EmptyStateCard(
@@ -304,7 +304,7 @@ private fun SentAndAvailableSection(
 
 @Composable
 private fun SectionTitle(text: String) {
-    Text(text, color = PlanningColors.ink, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
+    Text(text, color = PlanningColors.ink, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
 }
 
 @Composable
@@ -315,8 +315,8 @@ private fun EmptyStateCard(
     onAction: (() -> Unit)? = null
 ) {
     PlanningCard {
-        Text(title, color = PlanningColors.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        Text(message, color = PlanningColors.muted, fontSize = 13.sp, lineHeight = 19.sp)
+        Text(title, color = PlanningColors.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(message, color = PlanningColors.muted, fontSize = 16.sp, lineHeight = 23.sp)
         if (actionLabel != null && onAction != null) {
             PlanningAction(actionLabel, onAction)
         }
@@ -332,11 +332,11 @@ private fun ActivitySummary(
     maxParticipants: Int,
     organizerName: String? = null
 ) {
-    Text(headerText, color = PlanningColors.teal, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-    Text(title, color = PlanningColors.ink, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold)
-    Text(place, color = PlanningColors.muted, fontSize = 12.sp)
+    Text(headerText, color = PlanningColors.teal, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+    Text(title, color = PlanningColors.ink, fontSize = 19.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold)
+    Text(place, color = PlanningColors.muted, fontSize = 15.sp)
     if (organizerName != null) {
-        Text("Organiza: $organizerName", color = PlanningColors.muted, fontSize = 12.sp)
+        Text("Organiza: $organizerName", color = PlanningColors.muted, fontSize = 15.sp)
     }
     PlanningBadge(formatCapacity(occupiedSpots, maxParticipants))
 }
@@ -357,7 +357,7 @@ private fun RequestsTabButton(label: String, selected: Boolean, onClick: () -> U
             Text(
                 label,
                 color = if (selected) MaterialTheme.colorScheme.onPrimary else PlanningColors.ink,
-                fontSize = 13.sp,
+                fontSize = 16.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 textAlign = TextAlign.Center
             )
@@ -377,7 +377,7 @@ private fun StatusBadge(status: ParticipationStatus) {
             "Estado: ${status.label}",
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             color = contentColor,
-            fontSize = 12.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold
         )
     }
@@ -389,7 +389,7 @@ private fun FeedbackBanner(feedback: RequestFeedback, onDismiss: () -> Unit) {
     val contentColor = if (feedback.isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onTertiaryContainer
     Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = containerColor) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(feedback.message, color = contentColor, fontSize = 13.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium)
+            Text(feedback.message, color = contentColor, fontSize = 16.sp, lineHeight = 23.sp, fontWeight = FontWeight.Medium)
             TextButton(
                 onClick = onDismiss,
                 modifier = Modifier.align(Alignment.End),

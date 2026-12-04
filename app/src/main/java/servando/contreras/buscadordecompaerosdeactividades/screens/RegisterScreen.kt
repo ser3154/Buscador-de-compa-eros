@@ -1,18 +1,8 @@
 package servando.contreras.buscadordecompaerosdeactividades.screens
 
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import servando.contreras.buscadordecompaerosdeactividades.componenets.ProfileAvatar
-import servando.contreras.buscadordecompaerosdeactividades.componenets.rememberProfilePhoto
-import servando.contreras.buscadordecompaerosdeactividades.data.initialsOf
-import servando.contreras.buscadordecompaerosdeactividades.utils.copyToInternalStorage
-import servando.contreras.buscadordecompaerosdeactividades.utils.createCameraUri
 import android.net.Uri
-import android.util.Patterns
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -31,19 +21,30 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import servando.contreras.buscadordecompaerosdeactividades.componenets.BackButton
 import servando.contreras.buscadordecompaerosdeactividades.componenets.CategoryChip
 import servando.contreras.buscadordecompaerosdeactividades.componenets.CoincideTextField
 import servando.contreras.buscadordecompaerosdeactividades.componenets.InfoBanner
 import servando.contreras.buscadordecompaerosdeactividades.componenets.PrimaryButton
+import servando.contreras.buscadordecompaerosdeactividades.componenets.ProfileAvatar
+import servando.contreras.buscadordecompaerosdeactividades.componenets.rememberProfilePhoto
 import servando.contreras.buscadordecompaerosdeactividades.data.CoincidePickerField
+import servando.contreras.buscadordecompaerosdeactividades.data.initialsOf
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.CoincideBackground
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.CoincideDark
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.CoincideHint
+import servando.contreras.buscadordecompaerosdeactividades.utilities.Filtro
+import servando.contreras.buscadordecompaerosdeactividades.utilities.Validar
 import servando.contreras.buscadordecompaerosdeactividades.utils.canUseBiometrics
+import servando.contreras.buscadordecompaerosdeactividades.utils.copyToInternalStorage
+import servando.contreras.buscadordecompaerosdeactividades.utils.createCameraUri
 import servando.contreras.buscadordecompaerosdeactividades.utils.showBiometricPrompt
 import java.time.Instant
 import java.time.LocalDate
+import java.time.Period
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
@@ -63,12 +64,12 @@ fun RegisterScreen(
     val context = LocalContext.current
     val biometricAvailable = remember { canUseBiometrics(context) }
 
-    var name by remember { mutableStateOf("") }
-    var nickname by remember { mutableStateOf("") }
-    var gender by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var nickname by rememberSaveable { mutableStateOf("") }
+    var gender by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
     var birthEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
-    var password by remember { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
     var photoPath by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingCameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var showPhotoOptions by remember { mutableStateOf(false) }
@@ -77,7 +78,7 @@ fun RegisterScreen(
     var useBiometric by remember { mutableStateOf(biometricAvailable) }
     var biometricError by remember { mutableStateOf<String?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
-    var submitted by remember { mutableStateOf(false) }
+    var submitted by rememberSaveable { mutableStateOf(false) }
 
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
@@ -92,24 +93,29 @@ fun RegisterScreen(
     }
 
     val birthDate = birthEpochDay?.let { LocalDate.ofEpochDay(it) }
-    val validEmail = email.isNotBlank() && Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
-
-    val photoError = if (submitted && photoPath == null) "Añade una fotografía para continuar." else null
-    val nameError = if (submitted && name.isBlank()) "Escribe tu nombre." else null
-    val nicknameError = if (submitted && nickname.isBlank()) "Escribe un nickname." else null
-    val genderError = if (submitted && gender.isBlank()) "Elige una opción." else null
-    val emailError = when {
-        !submitted -> null
-        email.isBlank() -> "Escribe tu correo electrónico."
-        !validEmail -> "Introduce un correo electrónico válido."
+    val birthRule = when {
+        birthDate == null -> "Indica tu fecha de nacimiento."
+        Period.between(birthDate, LocalDate.now()).years < Validar.EDAD_MINIMA -> "Debes tener al menos ${Validar.EDAD_MINIMA} años."
         else -> null
     }
-    val birthError = if (submitted && birthDate == null) "Indica tu fecha de nacimiento." else null
-    val passwordError = if (submitted && password.isBlank()) "Crea una contraseña." else null
+    val nameRule = Validar.nombre(name)
+    val nicknameRule = Validar.usuario(nickname)
+    val emailRule = Validar.correo(email.trim())
+    val passwordRule = Validar.contrasenaNueva(password)
+    val allValid = photoPath != null && gender.isNotBlank() &&
+        listOf(nameRule, nicknameRule, emailRule, birthRule, passwordRule).all { it == null }
+
+    val photoError = if (submitted && photoPath == null) "Añade una fotografía para continuar." else null
+    val nameError = if (submitted) nameRule else null
+    val nicknameError = if (submitted) nicknameRule else null
+    val genderError = if (submitted && gender.isBlank()) "Elige una opción." else null
+    val emailError = if (submitted) emailRule else null
+    val birthError = if (submitted) birthRule else null
+    val passwordError = if (submitted) passwordRule else null
 
     fun submit(biometric: Boolean) {
         onRegister(
-            name.trim(), nickname.trim(), gender, email.trim(),
+            name.trim(), nickname, gender, email.trim(),
             birthDate?.format(birthFormatter).orEmpty(), password, photoPath, biometric
         )
     }
@@ -180,7 +186,7 @@ fun RegisterScreen(
         Spacer(Modifier.height(8.dp))
         Text(
             "Cuéntanos un poco de ti. El próximo buen plan empieza aquí.",
-            fontSize = 12.sp, color = CoincideHint
+            fontSize = 15.sp, color = CoincideHint
         )
         Spacer(Modifier.height(16.dp))
 
@@ -202,22 +208,25 @@ fun RegisterScreen(
         if (photoError != null) ValidationError(photoError)
 
         Spacer(Modifier.height(20.dp))
-        Text("Un poco sobre ti", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+        Text("Un poco sobre ti", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
         Spacer(Modifier.height(4.dp))
-        Text("Los campos son obligatorios, salvo donde se indique.", fontSize = 11.sp, color = CoincideHint)
+        Text("Los campos son obligatorios, salvo donde se indique.", fontSize = 14.sp, color = CoincideHint)
         Spacer(Modifier.height(14.dp))
 
-        CoincideTextField("Nombre", name, { name = it }, "Lucía Martín")
-        if (nameError != null) ValidationError(nameError)
+        CoincideTextField(
+            "Nombre", name, { name = Filtro.nombre(it) }, "Lucía Martín",
+            isError = nameError != null,
+            helper = nameError
+        )
         Spacer(Modifier.height(12.dp))
         CoincideTextField(
-            "Nickname", nickname, { nickname = it }, "@lucia.en.movimiento",
-            helper = "Así te verá la comunidad."
+            "Nickname", nickname, { nickname = Filtro.usuario(it) }, "lucia.en.movimiento",
+            isError = nicknameError != null,
+            helper = nicknameError ?: "Así te verá la comunidad. Minúsculas, números, punto y guion bajo."
         )
-        if (nicknameError != null) ValidationError(nicknameError)
 
         Spacer(Modifier.height(12.dp))
-        Text("Género / pronombres", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = CoincideDark)
+        Text("Género / pronombres", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = CoincideDark)
         Spacer(Modifier.height(8.dp))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -231,10 +240,11 @@ fun RegisterScreen(
 
         Spacer(Modifier.height(12.dp))
         CoincideTextField(
-            "Correo electrónico", email, { email = it }, "lucia.martin@email.com",
-            keyboardType = KeyboardType.Email
+            "Correo electrónico", email, { email = Filtro.correo(it) }, "lucia.martin@email.com",
+            keyboardType = KeyboardType.Email,
+            isError = emailError != null,
+            helper = emailError
         )
-        if (emailError != null) ValidationError(emailError)
 
         Spacer(Modifier.height(12.dp))
         CoincidePickerField(
@@ -246,8 +256,12 @@ fun RegisterScreen(
         if (birthError != null) ValidationError(birthError)
 
         Spacer(Modifier.height(12.dp))
-        CoincideTextField("Contraseña", password, { password = it }, "Crea una contraseña", isPassword = true)
-        if (passwordError != null) ValidationError(passwordError)
+        CoincideTextField(
+            "Contraseña", password, { password = Filtro.contrasena(it) }, "Crea una contraseña",
+            isPassword = true,
+            isError = passwordError != null,
+            helper = passwordError ?: "Mínimo 8 caracteres, con letras y números."
+        )
 
         if (biometricAvailable) {
             Spacer(Modifier.height(16.dp))
@@ -259,22 +273,20 @@ fun RegisterScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Entrar con huella o rostro", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
-                    Text("Podrás iniciar sesión sin escribir tu contraseña.", fontSize = 11.sp, color = CoincideHint)
+                    Text("Entrar con huella o rostro", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+                    Text("Podrás iniciar sesión sin escribir tu contraseña.", fontSize = 14.sp, color = CoincideHint)
                 }
                 Switch(checked = useBiometric, onCheckedChange = null)
             }
         }
-        if (biometricError != null) ValidationError(biometricError!!)
-        if (registerError != null) ValidationError(registerError)
+        biometricError?.let { ValidationError(it) }
+        registerError?.let { ValidationError(it) }
 
         Spacer(Modifier.height(20.dp))
         PrimaryButton("Crear cuenta", onClick = {
             submitted = true
             biometricError = null
-            val valid = photoPath != null && name.isNotBlank() && nickname.isNotBlank() &&
-                    gender.isNotBlank() && validEmail && birthDate != null && password.isNotBlank()
-            if (valid) {
+            if (allValid) {
                 val activity = context as? FragmentActivity
                 if (useBiometric && activity != null) {
                     showBiometricPrompt(
@@ -297,5 +309,5 @@ fun RegisterScreen(
 @Composable
 private fun ValidationError(message: String) {
     Spacer(Modifier.height(4.dp))
-    Text(message, fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+    Text(message, fontSize = 14.sp, color = MaterialTheme.colorScheme.error)
 }

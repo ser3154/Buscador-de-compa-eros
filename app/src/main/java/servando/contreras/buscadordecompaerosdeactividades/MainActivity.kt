@@ -9,24 +9,25 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.fragment.app.FragmentActivity
 import servando.contreras.buscadordecompaerosdeactividades.navigation.AppNavigation
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.BuscadorDeCompañerosDeActividadesTheme
+import servando.contreras.buscadordecompaerosdeactividades.viewmodel.AjustesViewModel
 
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            // El tema sigue al sistema hasta que la persona lo cambia en Configuración.
-            val systemDark = isSystemInDarkTheme()
-            var darkOverride by rememberSaveable { mutableStateOf<Boolean?>(null) }
-            val darkTheme = darkOverride ?: systemDark
+            val ajustesViewModel: AjustesViewModel = viewModel()
+            val ajustes by ajustesViewModel.ajustes.collectAsStateWithLifecycle()
+            val darkTheme = ajustes?.modoOscuro ?: isSystemInDarkTheme()
 
-            // Iconos de la barra de estado legibles en el tema elegido.
             DisposableEffect(darkTheme) {
                 enableEdgeToEdge(
                     statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme },
@@ -36,7 +37,7 @@ class MainActivity : FragmentActivity() {
             }
 
             BuscadorDeCompañerosDeActividadesTheme(darkTheme = darkTheme) {
-                AppNavigation(darkTheme = darkTheme, onDarkThemeChange = { darkOverride = it })
+                AppNavigation(darkTheme = darkTheme, onDarkThemeChange = ajustesViewModel::cambiarModoOscuro)
             }
         }
     }

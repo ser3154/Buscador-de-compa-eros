@@ -1,27 +1,23 @@
 package servando.contreras.buscadordecompaerosdeactividades.screens
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberTimePickerState
-import androidx.compose.runtime.saveable.rememberSaveable
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneOffset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -31,9 +27,14 @@ import servando.contreras.buscadordecompaerosdeactividades.componenets.*
 import servando.contreras.buscadordecompaerosdeactividades.data.CoincidePickerField
 import servando.contreras.buscadordecompaerosdeactividades.data.SampleData
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.*
+import servando.contreras.buscadordecompaerosdeactividades.utilities.Filtro
+import servando.contreras.buscadordecompaerosdeactividades.utilities.Validar
+import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
-import java.time.format.ResolverStyle
 
 private val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu")
 private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
@@ -44,11 +45,11 @@ fun NewActivityScreen(
     onBack: () -> Unit,
     onPublish: (title: String, category: String, description: String, dateTime: LocalDateTime, place: String) -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-    var place by remember { mutableStateOf("") }
-    var submitted by remember { mutableStateOf(false) }
+    var name by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf("") }
+    var description by rememberSaveable { mutableStateOf("") }
+    var place by rememberSaveable { mutableStateOf("") }
+    var showErrors by rememberSaveable { mutableStateOf(false) }
     var dateEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
     var minutesOfDay by rememberSaveable { mutableStateOf<Int?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
@@ -59,24 +60,19 @@ fun NewActivityScreen(
     val selectedDateTime = if (selectedDate != null && minutes != null)
         LocalDateTime.of(selectedDate, LocalTime.of(minutes / 60, minutes % 60)) else null
 
-    val dateError = if (submitted && selectedDate == null) "Elige la fecha." else null
-    val timeError = when {
-        !submitted -> null
-        minutes == null -> "Elige la hora."
-        selectedDateTime != null && selectedDateTime.isBefore(LocalDateTime.now()) ->
-            "Elige una fecha y hora futuras."
-        else -> null
-    }
-
     val categories = SampleData.activityCategories
 
-    val nameError = if (submitted && name.isBlank()) "Escribe el nombre de la actividad." else null
-    val categoryError = if (submitted && category.isBlank()) "Selecciona una categoría." else null
-    val descriptionError = if (submitted && description.isBlank()) "Describe la actividad." else null
-
-
-
-    val placeError = if (submitted && place.isBlank()) "Indica el lugar de encuentro." else null
+    val nameError = Validar.requerido(name, "el nombre de la actividad")
+    val categoryError = if (category.isBlank()) "Elige una categoría." else null
+    val descriptionError = Validar.requerido(description, "una descripción")
+    val dateError = if (selectedDate == null) "Elige la fecha." else null
+    val timeError = when {
+        minutes == null -> "Elige la hora."
+        selectedDateTime != null && selectedDateTime.isBefore(LocalDateTime.now()) -> "Elige una fecha y hora futuras."
+        else -> null
+    }
+    val placeError = Validar.requerido(place, "el lugar")
+    val allValid = listOf(nameError, categoryError, descriptionError, dateError, timeError, placeError).all { it == null }
 
     if (showDatePicker) {
         val todayUtc = LocalDate.now().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
@@ -148,7 +144,7 @@ fun NewActivityScreen(
                 color = CoincideDark,
                 modifier = Modifier.weight(1f)
             )
-            Text("coincide.", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = CoincideTeal)
+            Text("coincide.", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = CoincideTeal)
         }
 
         Spacer(Modifier.height(20.dp))
@@ -160,7 +156,7 @@ fun NewActivityScreen(
             color = CoincideDark
         )
         Spacer(Modifier.height(8.dp))
-        Text("Comparte tu idea y encuentra a tu gente.", fontSize = 12.sp, color = CoincideHint)
+        Text("Comparte tu idea y encuentra a tu gente.", fontSize = 15.sp, color = CoincideHint)
         Spacer(Modifier.height(14.dp))
 
         Box(
@@ -171,25 +167,26 @@ fun NewActivityScreen(
         ) {
             Text(
                 "No hace falta un gran plan. Solo ganas de compartirlo.",
-                fontSize = 12.sp,
+                fontSize = 15.sp,
                 color = MaterialTheme.colorScheme.onTertiaryContainer
             )
         }
 
         Spacer(Modifier.height(20.dp))
-        Text("El plan", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+        Text("El plan", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
         Spacer(Modifier.height(12.dp))
 
         CoincideTextField(
             label = "Nombre de la actividad",
             value = name,
-            onValueChange = { name = it },
-            placeholder = "Una vuelta al Retiro, sin prisa"
+            onValueChange = { name = Filtro.textoLibre(it, 60) },
+            placeholder = "Una vuelta al Retiro, sin prisa",
+            isError = showErrors && nameError != null,
+            helper = if (showErrors) nameError else null
         )
-        if (nameError != null) ValidationError(nameError)
 
         Spacer(Modifier.height(14.dp))
-        Text("Categoría", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = CoincideDark)
+        Text("Categoría", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = CoincideDark)
         Spacer(Modifier.height(8.dp))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -203,17 +200,18 @@ fun NewActivityScreen(
                 )
             }
         }
-        if (categoryError != null) ValidationError(categoryError)
+        if (showErrors && categoryError != null) ValidationError(categoryError)
 
         Spacer(Modifier.height(14.dp))
         CoincideTextArea(
             label = "Descripción de la actividad",
             value = description,
-            onValueChange = { description = it },
+            onValueChange = { description = Filtro.textoLibre(it, 300) },
             placeholder = "Caminamos por el Retiro a ritmo tranquilo y terminamos con un café...",
-            helper = "Cuenta qué harás y qué necesitan saber las personas para participar."
+            isError = showErrors && descriptionError != null,
+            helper = if (showErrors && descriptionError != null) descriptionError
+            else "Cuenta qué harás y qué necesitan saber las personas para participar. ${description.length}/300"
         )
-        if (descriptionError != null) ValidationError(descriptionError)
 
         Spacer(Modifier.height(20.dp))
         Box(
@@ -224,7 +222,7 @@ fun NewActivityScreen(
         )
         Spacer(Modifier.height(20.dp))
 
-        Text("Cuándo nos vemos", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+        Text("Cuándo nos vemos", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
         Spacer(Modifier.height(12.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -245,24 +243,23 @@ fun NewActivityScreen(
                 )
             }
         }
-        if (dateError != null) ValidationError(dateError)
-        if (timeError != null) ValidationError(timeError)
+        if (showErrors && dateError != null) ValidationError(dateError)
+        if (showErrors && timeError != null) ValidationError(timeError)
 
         Spacer(Modifier.height(12.dp))
         CoincideTextField(
             label = "Lugar",
             value = place,
-            onValueChange = { place = it },
-            placeholder = "Parque del Retiro, entrada Alfonso XII"
+            onValueChange = { place = Filtro.lugar(it, 80) },
+            placeholder = "Parque del Retiro, entrada Alfonso XII",
+            isError = showErrors && placeError != null,
+            helper = if (showErrors) placeError else null
         )
-        if (placeError != null) ValidationError(placeError)
 
         Spacer(Modifier.height(24.dp))
         PrimaryButton("Publicar actividad", onClick = {
-            submitted = true
-            if (name.isNotBlank() && category.isNotBlank() && description.isNotBlank() &&
-                selectedDateTime != null && !selectedDateTime.isBefore(LocalDateTime.now()) && place.isNotBlank()
-            ) {
+            showErrors = true
+            if (allValid && selectedDateTime != null) {
                 onPublish(name.trim(), category, description.trim(), selectedDateTime, place.trim())
             }
         })
@@ -273,5 +270,5 @@ fun NewActivityScreen(
 @Composable
 private fun ValidationError(message: String) {
     Spacer(Modifier.height(4.dp))
-    Text(message, fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+    Text(message, fontSize = 14.sp, color = MaterialTheme.colorScheme.error)
 }

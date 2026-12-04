@@ -38,7 +38,8 @@ fun ExploreScreen(
     activities: List<ActivityItem>,
     userName: String,
     onNewActivity: () -> Unit,
-    onActivityClick: (Int) -> Unit
+    onActivityClick: (Int) -> Unit,
+    city: String = ""
 ){
     var search by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Todo") }
@@ -75,8 +76,8 @@ fun ExploreScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Explorar", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
-                Text("Coincide.", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = CoincideTeal)
+                Text("Explorar", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+                Text("Coincide.", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = CoincideTeal)
             }
             Spacer(Modifier.height(16.dp))
 
@@ -86,8 +87,13 @@ fun ExploreScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("Hola, ${userName.substringBefore(" ")}", fontSize = 11.sp, color = CoincideHint)
-                    Text(initialsOf(userName).ifEmpty { "?" }, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = CoincideTeal)
+                    Text(
+                        if (userName.isBlank()) "Hola" else "Hola, ${userName.substringBefore(" ")}",
+                        fontSize = 14.sp, color = CoincideHint
+                    )
+                    if (city.isNotBlank()) {
+                        Text(city, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+                    }
                 }
                 Box(
                     modifier = Modifier
@@ -96,7 +102,7 @@ fun ExploreScreen(
                         .background(CoincideSoft),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("LM", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = CoincideTeal)
+                    Text(initialsOf(userName).ifEmpty { "?" }, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = CoincideTeal)
                 }
             }
 
@@ -107,8 +113,8 @@ fun ExploreScreen(
 
             OutlinedTextField(
                 value = search,
-                onValueChange = { search = it },
-                placeholder = { Text("Busca una actividad por nombre", fontSize = 12.sp, color = CoincideHint) },
+                onValueChange = { search = it.take(50) },
+                placeholder = { Text("Busca una actividad por nombre", fontSize = 15.sp, color = CoincideHint) },
                 singleLine = true,
                 shape = RoundedCornerShape(10.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -123,7 +129,7 @@ fun ExploreScreen(
             )
 
             Spacer(Modifier.height(14.dp))
-            Text("¿Qué te apetece?", fontSize = 11.sp, color = CoincideHint)
+            Text("¿Qué te apetece?", fontSize = 14.sp, color = CoincideHint)
             Spacer(Modifier.height(8.dp))
 
             FlowRow(
@@ -146,17 +152,17 @@ fun ExploreScreen(
             }
 
             Spacer(Modifier.height(20.dp))
-            Text("Cerca de ti", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+            Text("Cerca de ti", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
             Spacer(Modifier.height(2.dp))
             Text(
                 "${filteredActivities.size} ${if (filteredActivities.size == 1) "plan" else "planes"} · por cercanía",
-                fontSize = 11.sp,
+                fontSize = 14.sp,
                 color = CoincideHint
             )
             Spacer(Modifier.height(12.dp))
 
             if (filteredActivities.isEmpty()) {
-                Text("No encontramos actividades con esos filtros.", fontSize = 13.sp, color = CoincideHint)
+                Text("No encontramos actividades con esos filtros.", fontSize = 16.sp, color = CoincideHint)
             } else {
                 filteredActivities.forEach { activity ->
                     ActivityCard(activity, onClick = { onActivityClick(activity.id) })
@@ -203,11 +209,11 @@ private fun ActivityCard(activity: ActivityItem, onClick: () -> Unit) {
         Column(modifier = Modifier.padding(16.dp)) {
             CategoryChip(activity.category)
             Spacer(Modifier.height(10.dp))
-            Text("${activity.date} · ${activity.time}", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = CoincideTeal)
+            Text("${activity.date} · ${activity.time}", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = CoincideTeal)
             Spacer(Modifier.height(4.dp))
-            Text(activity.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+            Text(activity.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
             Spacer(Modifier.height(2.dp))
-            Text("${activity.place} · ${activity.distance}", fontSize = 11.sp, color = CoincideHint)
+            Text("${activity.place} · ${activity.distance}", fontSize = 14.sp, color = CoincideHint)
         }
     }
 }

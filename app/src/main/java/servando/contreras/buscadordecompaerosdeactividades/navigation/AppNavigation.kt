@@ -1,42 +1,48 @@
 package servando.contreras.buscadordecompaerosdeactividades.navigation
 
-import androidx.compose.ui.platform.LocalContext
-import androidx.fragment.app.FragmentActivity
-import servando.contreras.buscadordecompaerosdeactividades.utils.canUseBiometrics
-import servando.contreras.buscadordecompaerosdeactividades.utils.showBiometricPrompt
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.remember
-import androidx.lifecycle.viewmodel.compose.viewModel
-import servando.contreras.buscadordecompaerosdeactividades.viewmodel.ActivityViewModel
-import servando.contreras.buscadordecompaerosdeactividades.viewmodel.AuthViewModel
-import servando.contreras.buscadordecompaerosdeactividades.screens.ActivityDetailScreen
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
-import androidx.compose.ui.Modifier
-import androidx.navigation.compose.currentBackStackEntryAsState
-import servando.contreras.buscadordecompaerosdeactividades.componenets.CoincideNavigationBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import servando.contreras.buscadordecompaerosdeactividades.screens.CalendarScreen
-import servando.contreras.buscadordecompaerosdeactividades.screens.ParticipationRequestsScreen
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import servando.contreras.buscadordecompaerosdeactividades.componenets.CoincideNavigationBar
+import servando.contreras.buscadordecompaerosdeactividades.data.TipoNotificacion
+import servando.contreras.buscadordecompaerosdeactividades.screens.ActivityDetailScreen
+import servando.contreras.buscadordecompaerosdeactividades.screens.CalendarScreen
 import servando.contreras.buscadordecompaerosdeactividades.screens.ExploreScreen
 import servando.contreras.buscadordecompaerosdeactividades.screens.ForgotPasswordScreen
 import servando.contreras.buscadordecompaerosdeactividades.screens.LoginScreen
 import servando.contreras.buscadordecompaerosdeactividades.screens.NewActivityScreen
-import servando.contreras.buscadordecompaerosdeactividades.screens.RegisterScreen
-import androidx.navigation.NavType
-import androidx.navigation.navArgument
-import servando.contreras.buscadordecompaerosdeactividades.data.UserProfile
+import servando.contreras.buscadordecompaerosdeactividades.screens.NotificationsScreen
+import servando.contreras.buscadordecompaerosdeactividades.screens.ParticipationRequestsScreen
 import servando.contreras.buscadordecompaerosdeactividades.screens.ProfileScreen
+import servando.contreras.buscadordecompaerosdeactividades.screens.RegisterScreen
 import servando.contreras.buscadordecompaerosdeactividades.screens.SettingsScreen
 import servando.contreras.buscadordecompaerosdeactividades.screens.StatisticsScreen
+import servando.contreras.buscadordecompaerosdeactividades.utils.canUseBiometrics
+import servando.contreras.buscadordecompaerosdeactividades.utils.showBiometricPrompt
+import servando.contreras.buscadordecompaerosdeactividades.viewmodel.ActivityViewModel
+import servando.contreras.buscadordecompaerosdeactividades.viewmodel.AuthViewModel
+import servando.contreras.buscadordecompaerosdeactividades.viewmodel.EstadisticasViewModel
+import servando.contreras.buscadordecompaerosdeactividades.viewmodel.NotificacionesViewModel
+import servando.contreras.buscadordecompaerosdeactividades.viewmodel.PerfilViewModel
+import servando.contreras.buscadordecompaerosdeactividades.viewmodel.SesionViewModel
 
 object Routes {
     const val LOGIN = "login"
@@ -50,6 +56,7 @@ object Routes {
     const val PROFILE = "profile"
     const val SETTINGS = "settings"
     const val STATISTICS = "statistics"
+    const val NOTIFICATIONS = "notifications"
 
     fun activityDetail(id: Int) = "activity_detail/$id"
 }
@@ -59,34 +66,63 @@ fun AppNavigation(
     darkTheme: Boolean = false,
     onDarkThemeChange: (Boolean) -> Unit = {}
 ) {
-    val navController = rememberNavController()
     val authViewModel: AuthViewModel = viewModel()
     val activityViewModel: ActivityViewModel = viewModel()
+    val perfilViewModel: PerfilViewModel = viewModel()
+    val sesionViewModel: SesionViewModel = viewModel()
+    val notificacionesViewModel: NotificacionesViewModel = viewModel()
+
     val activities by activityViewModel.activities.collectAsState()
+    val profile by perfilViewModel.perfil.collectAsStateWithLifecycle()
+    val history by perfilViewModel.historialReciente.collectAsStateWithLifecycle()
+    val noLeidas by notificacionesViewModel.noLeidas.collectAsStateWithLifecycle()
+
+    val navController = rememberNavController()
+    val context = LocalContext.current
     val currentUserId = authViewModel.currentUser?.id
+    val biometricEnabled = authViewModel.biometricEnabled
     LaunchedEffect(currentUserId) {
         activityViewModel.setCurrentUser(currentUserId)
     }
+
     var loginError by remember { mutableStateOf<String?>(null) }
-    val context = LocalContext.current
-    val biometricEnabled = authViewModel.biometricEnabled
     var registerError by remember { mutableStateOf<String?>(null) }
-    var profile by rememberSaveable(stateSaver = UserProfile.Saver) { mutableStateOf(UserProfile.Sample) }
     var forgotError by remember { mutableStateOf<String?>(null) }
+    var unavailableSection by rememberSaveable { mutableStateOf<String?>(null) }
+
     fun syncProfile() {
         activityViewModel.setCurrentUser(authViewModel.currentUser?.id)
         authViewModel.currentUser?.let { u ->
-            profile = UserProfile(
-                fullName = u.fullName, username = u.nickname, email = u.email,
-                city = "", bio = "", photoUri = u.photoUri,
-                friends = 0, pendingFriendRequests = 0
-            )
+            sesionViewModel.sincronizarCuenta(u.fullName, u.nickname, u.email, u.photoUri)
         }
     }
+
+    fun enterApp() {
+        syncProfile()
+        navController.navigate(Routes.EXPLORE) {
+            popUpTo(Routes.LOGIN) { inclusive = true }
+        }
+    }
+
+    fun logout() {
+        authViewModel.logout()
+        sesionViewModel.cerrarSesion()
+        activityViewModel.setCurrentUser(null)
+        navController.clearBackStack(Routes.CALENDAR)
+        navController.clearBackStack(Routes.PARTICIPATION_REQUESTS)
+        navController.clearBackStack(Routes.PROFILE)
+        navController.clearBackStack(Routes.NEW_ACTIVITY)
+        navController.clearBackStack(Routes.NOTIFICATIONS)
+        navController.navigate(Routes.LOGIN) {
+            popUpTo(navController.graph.id) { inclusive = true }
+        }
+    }
+
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route
-    val mainRoutes = setOf(Routes.EXPLORE, Routes.CALENDAR, Routes.PARTICIPATION_REQUESTS, Routes.NEW_ACTIVITY, Routes.PROFILE)
-    var unavailableSection by rememberSaveable { mutableStateOf<String?>(null) }
+    val mainRoutes = setOf(
+        Routes.EXPLORE, Routes.CALENDAR, Routes.PARTICIPATION_REQUESTS, Routes.NEW_ACTIVITY, Routes.NOTIFICATIONS, Routes.PROFILE
+    )
 
     fun openMainRoute(destination: String) {
         navController.navigate(destination) {
@@ -103,6 +139,7 @@ fun AppNavigation(
                 CoincideNavigationBar(
                     selectedTab = when (route) {
                         Routes.CALENDAR, Routes.PARTICIPATION_REQUESTS -> 1
+                        Routes.NOTIFICATIONS -> 2
                         Routes.PROFILE -> 3
                         else -> 0
                     },
@@ -110,10 +147,11 @@ fun AppNavigation(
                         when (index) {
                             0 -> openMainRoute(Routes.EXPLORE)
                             1 -> openMainRoute(Routes.CALENDAR)
-                            2 -> unavailableSection = "Mensajes"
+                            2 -> openMainRoute(Routes.NOTIFICATIONS)
                             3 -> openMainRoute(Routes.PROFILE)
                         }
-                    }
+                    },
+                    notificationCount = noLeidas
                 )
             }
         }
@@ -130,12 +168,7 @@ fun AppNavigation(
                         loginError = null
                         authViewModel.login(
                             email, password,
-                            onSuccess = {
-                                syncProfile()
-                                navController.navigate(Routes.EXPLORE) {
-                                    popUpTo(Routes.LOGIN) { inclusive = true }
-                                }
-                            },
+                            onSuccess = { enterApp() },
                             onError = { loginError = it }
                         )
                     },
@@ -152,12 +185,7 @@ fun AppNavigation(
                                 activity,
                                 onSuccess = {
                                     authViewModel.loginWithBiometric(
-                                        onSuccess = {
-                                            syncProfile()
-                                            navController.navigate(Routes.EXPLORE) {
-                                                popUpTo(Routes.LOGIN) { inclusive = true }
-                                            }
-                                        },
+                                        onSuccess = { enterApp() },
                                         onError = { loginError = it }
                                     )
                                 },
@@ -179,10 +207,7 @@ fun AppNavigation(
                             name, nickname, gender, email, birth, password, photo,
                             onSuccess = {
                                 authViewModel.updateBiometric(biometric)
-                                syncProfile()
-                                navController.navigate(Routes.EXPLORE) {
-                                    popUpTo(Routes.LOGIN) { inclusive = true }
-                                }
+                                enterApp()
                             },
                             onError = { registerError = it }
                         )
@@ -208,9 +233,10 @@ fun AppNavigation(
             composable(Routes.EXPLORE) {
                 ExploreScreen(
                     activities = activities,
-                    userName = authViewModel.currentUser?.fullName.orEmpty(),
+                    userName = profile?.fullName ?: authViewModel.currentUser?.fullName.orEmpty(),
                     onNewActivity = { navController.navigate(Routes.NEW_ACTIVITY) },
-                    onActivityClick = { navController.navigate(Routes.activityDetail(it)) }
+                    onActivityClick = { navController.navigate(Routes.activityDetail(it)) },
+                    city = profile?.city.orEmpty()
                 )
             }
 
@@ -255,47 +281,77 @@ fun AppNavigation(
                 )
             }
 
+            composable(Routes.NOTIFICATIONS) {
+                val notificaciones by notificacionesViewModel.notificaciones.collectAsStateWithLifecycle()
+                notificaciones?.let { lista ->
+                    NotificationsScreen(
+                        notificaciones = lista,
+                        noLeidas = noLeidas,
+                        onOpen = { notificacion ->
+                            notificacionesViewModel.marcarLeida(notificacion.id)
+                            when (notificacion.tipo) {
+                                TipoNotificacion.PARTICIPACION ->
+                                    navController.navigate(Routes.PARTICIPATION_REQUESTS) { launchSingleTop = true }
+                                TipoNotificacion.RECORDATORIO -> openMainRoute(Routes.CALENDAR)
+                                TipoNotificacion.ESTADISTICAS ->
+                                    navController.navigate(Routes.STATISTICS) { launchSingleTop = true }
+                                TipoNotificacion.BIENVENIDA ->
+                                    navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
+                                TipoNotificacion.AMISTAD -> Unit
+                            }
+                        },
+                        onRespond = notificacionesViewModel::responderAmistad,
+                        onMarkAllRead = notificacionesViewModel::marcarTodasLeidas
+                    )
+                }
+            }
+
             composable(Routes.PROFILE) {
+                val perfilActual = profile ?: return@composable
                 ProfileScreen(
-                    profile = profile,
+                    profile = perfilActual,
+                    history = history,
                     onEditProfile = { navController.navigate(Routes.SETTINGS) { launchSingleTop = true } },
                     onSettings = { navController.navigate(Routes.SETTINGS) { launchSingleTop = true } },
                     onStatistics = { navController.navigate(Routes.STATISTICS) { launchSingleTop = true } },
                     onCalendar = { openMainRoute(Routes.CALENDAR) },
                     onNewActivity = { navController.navigate(Routes.NEW_ACTIVITY) },
+                    onLogout = { logout() },
                     onUnavailable = { section -> unavailableSection = section }
                 )
             }
 
             composable(Routes.SETTINGS) {
+                val perfilActual = profile ?: return@composable
                 SettingsScreen(
-                    profile = profile,
+                    profile = perfilActual,
                     darkTheme = darkTheme,
                     biometricEnabled = biometricEnabled,
                     onDarkThemeChange = onDarkThemeChange,
                     onBiometricChange = { authViewModel.updateBiometric(it) },
-                    onSave = { updated ->
-                        profile = updated
-                        navController.popBackStack()
-                    },
-                    onChangePassword = { navController.navigate(Routes.FORGOT) },
-                    onLogout = {
-                        authViewModel.logout()
-                        activityViewModel.setCurrentUser(null)
-                        navController.clearBackStack(Routes.CALENDAR)
-                        navController.clearBackStack(Routes.PARTICIPATION_REQUESTS)
-                        navController.clearBackStack(Routes.PROFILE)
-                        navController.clearBackStack(Routes.NEW_ACTIVITY)
-                        navController.navigate(Routes.LOGIN) {
-                            popUpTo(navController.graph.id) { inclusive = true }
+                    onSave = { updated, avisar ->
+                        perfilViewModel.guardarPerfil(updated) { error ->
+                            avisar(error)
+                            if (error == null) navController.popBackStack()
                         }
                     },
+                    onChangePassword = { navController.navigate(Routes.FORGOT) },
+                    onLogout = { logout() },
                     onBack = { navController.popBackStack() }
                 )
             }
 
             composable(Routes.STATISTICS) {
-                StatisticsScreen(onBack = { navController.popBackStack() })
+                val estadisticasViewModel: EstadisticasViewModel = viewModel()
+                val state by estadisticasViewModel.uiState.collectAsStateWithLifecycle()
+                state?.let { estado ->
+                    StatisticsScreen(
+                        state = estado,
+                        onPeriodChange = estadisticasViewModel::elegirPeriodo,
+                        onCustomRange = estadisticasViewModel::elegirRango,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
             }
 
             composable(

@@ -3,7 +3,6 @@ package servando.contreras.buscadordecompaerosdeactividades.screens
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
-import android.util.Patterns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -26,7 +25,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -35,9 +33,12 @@ import servando.contreras.buscadordecompaerosdeactividades.componenets.*
 import servando.contreras.buscadordecompaerosdeactividades.data.UserProfile
 import servando.contreras.buscadordecompaerosdeactividades.data.initialsOf
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.BuscadorDeCompañerosDeActividadesTheme
+import servando.contreras.buscadordecompaerosdeactividades.utilities.Filtro
+import servando.contreras.buscadordecompaerosdeactividades.utilities.Validar
 
 private const val MAX_PHOTO_BYTES = 10L * 1024 * 1024
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     profile: UserProfile,
@@ -45,7 +46,7 @@ fun SettingsScreen(
     biometricEnabled: Boolean,
     onDarkThemeChange: (Boolean) -> Unit,
     onBiometricChange: (Boolean) -> Unit,
-    onSave: (UserProfile) -> Unit,
+    onSave: (UserProfile, (String?) -> Unit) -> Unit,
     onChangePassword: () -> Unit,
     onLogout: () -> Unit,
     onBack: () -> Unit
@@ -53,18 +54,19 @@ fun SettingsScreen(
     val context = LocalContext.current
     var name by rememberSaveable { mutableStateOf(profile.fullName) }
     var username by rememberSaveable { mutableStateOf(profile.username) }
-    var email by rememberSaveable { mutableStateOf(profile.email) }
+    val email = profile.email
     var city by rememberSaveable { mutableStateOf(profile.city) }
     var bio by rememberSaveable { mutableStateOf(profile.bio) }
+    var interests by rememberSaveable { mutableStateOf(profile.interests) }
     var photoUri by rememberSaveable { mutableStateOf(profile.photoUri) }
     var photoError by rememberSaveable { mutableStateOf<String?>(null) }
     var showErrors by rememberSaveable { mutableStateOf(false) }
+    var saveError by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmLogout by rememberSaveable { mutableStateOf(false) }
 
-    val nameValid = name.isNotBlank()
-    val usernameValid = username.trim().removePrefix("@").isNotBlank()
-    val emailValid = Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
-    val cityValid = city.isNotBlank()
+    val nameError = Validar.nombre(name)
+    val usernameError = Validar.usuario(username)
+    val cityError = Validar.requerido(city, "tu ciudad")
     val photo = rememberProfilePhoto(photoUri)
 
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
@@ -94,9 +96,8 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             Text("Configuración de la cuenta", fontSize = 26.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
-            Text("Edita tu perfil y elige cómo se ve Coincide.", fontSize = 14.sp, lineHeight = 20.sp, color = PlanningColors.muted)
+            Text("Edita tu perfil y elige cómo se ve Coincide.", fontSize = 16.sp, lineHeight = 22.sp, color = PlanningColors.muted)
 
-            // Foto de perfil
             Surface(
                 onClick = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Cambiar foto de perfil" },
@@ -106,65 +107,92 @@ fun SettingsScreen(
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     ProfileAvatar(initialsOf(name).ifEmpty { "?" }, photo, 64.dp)
-                    Text("Foto de perfil", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
+                    Text("Foto de perfil", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
                     Text(
                         buildAnnotatedString {
                             withStyle(SpanStyle(color = PlanningColors.teal, fontWeight = FontWeight.Medium)) { append("Cambiar foto") }
                             append(" · JPG o PNG · máximo 10 MB")
                         },
-                        fontSize = 12.sp, color = PlanningColors.muted
+                        fontSize = 15.sp, color = PlanningColors.muted
                     )
-                    photoError?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
+                    photoError?.let { Text(it, fontSize = 15.sp, color = MaterialTheme.colorScheme.error) }
                 }
             }
 
-            Text("Tu perfil", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
-            CoincideTextField("Nombre completo", name, { name = it })
-            if (showErrors && !nameValid) SettingsFieldError("Escribe tu nombre.")
-            CoincideTextField("Nombre de usuario", username, { username = it.replace(" ", "") })
-            if (showErrors && !usernameValid) SettingsFieldError("Escribe un nombre de usuario.")
-            CoincideTextField("Correo electrónico", email, { email = it }, keyboardType = KeyboardType.Email)
-            if (showErrors && !emailValid) SettingsFieldError("Escribe un correo válido.")
-            CoincideTextField("Ciudad", city, { city = it })
-            if (showErrors && !cityValid) SettingsFieldError("Escribe tu ciudad.")
-            CoincideTextArea("Biografía o descripción", bio, { bio = it }, helper = "Cuenta qué planes te gustan.")
+            Text("Tu perfil", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
+            CoincideTextField(
+                "Nombre completo", name, { name = Filtro.nombre(it) },
+                isError = showErrors && nameError != null,
+                helper = if (showErrors) nameError else null
+            )
+            CoincideTextField(
+                "Nombre de usuario", username, { username = Filtro.usuario(it); saveError = null },
+                isError = showErrors && usernameError != null,
+                helper = if (showErrors && usernameError != null) usernameError else "Minúsculas, números, punto y guion bajo."
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Correo electrónico", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = PlanningColors.ink)
+                Text(email, fontSize = 17.sp, color = PlanningColors.ink)
+                Text("Es el correo con el que inicias sesión.", fontSize = 14.sp, color = PlanningColors.muted)
+            }
+            CoincideTextField(
+                "Ciudad", city, { city = Filtro.lugar(it, 50) }, "Madrid, España",
+                isError = showErrors && cityError != null,
+                helper = if (showErrors) cityError else null
+            )
+            CoincideTextArea(
+                "Biografía o descripción", bio, { bio = Filtro.textoLibre(it, 150) },
+                helper = "Cuenta qué planes te gustan. ${bio.length}/150"
+            )
+
+            Text("Intereses", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = PlanningColors.ink)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                UserProfile.INTERESES_DISPONIBLES.forEach { interest ->
+                    val selected = interest in interests
+                    CategoryChip(interest, selected = selected) {
+                        interests = if (selected) interests - interest else interests + interest
+                    }
+                }
+            }
 
             HorizontalDivider(color = PlanningColors.border)
-            Text("Apariencia", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
+            Text("Apariencia", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
             PlanningCard {
-                Text(if (darkTheme) "Modo oscuro" else "Modo claro", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
-                Text("Cian como color principal", fontSize = 12.sp, color = PlanningColors.muted)
+                Text(if (darkTheme) "Modo oscuro" else "Modo claro", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
+                Text("Cian como color principal", fontSize = 15.sp, color = PlanningColors.muted)
                 PlanningAction(if (darkTheme) "Activar modo claro" else "Activar modo oscuro", { onDarkThemeChange(!darkTheme) })
             }
 
             HorizontalDivider(color = PlanningColors.border)
-            Text("Seguridad", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
+            Text("Seguridad", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
             PlanningAction("Cambiar contraseña", onChangePassword, outlined = true)
             Row(
                 Modifier.fillMaxWidth().toggleable(value = biometricEnabled, role = Role.Switch, onValueChange = onBiometricChange),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Inicio de sesión con biometría", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = PlanningColors.ink)
-                    Text("Usa tu huella o Face ID al entrar.", fontSize = 12.sp, color = PlanningColors.muted)
+                    Text("Inicio de sesión con biometría", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = PlanningColors.ink)
+                    Text("Usa tu huella o Face ID al entrar.", fontSize = 15.sp, color = PlanningColors.muted)
                 }
                 Switch(checked = biometricEnabled, onCheckedChange = null)
             }
+            saveError?.let { Text(it, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.error) }
             PlanningAction("Guardar cambios", {
-                if (!nameValid || !usernameValid || !emailValid || !cityValid) {
-                    showErrors = true
-                } else {
-                    onSave(
-                        profile.copy(
-                            fullName = name.trim(),
-                            username = username.trim().removePrefix("@"),
-                            email = email.trim(),
-                            city = city.trim(),
-                            bio = bio.trim(),
-                            photoUri = photoUri
-                        )
+                showErrors = true
+                if (nameError == null && usernameError == null && cityError == null) {
+                    val updated = profile.copy(
+                        fullName = name.trim(),
+                        username = username,
+                        email = email,
+                        city = city.trim(),
+                        bio = bio.trim(),
+                        interests = interests,
+                        photoUri = photoUri
                     )
-                    Toast.makeText(context, "Cambios guardados", Toast.LENGTH_SHORT).show()
+                    onSave(updated) { error ->
+                        saveError = error
+                        if (error == null) Toast.makeText(context, "Cambios guardados", Toast.LENGTH_SHORT).show()
+                    }
                 }
             }, primary = true)
             PlanningAction("Cerrar sesión", { confirmLogout = true }, outlined = true)
@@ -183,15 +211,10 @@ fun SettingsScreen(
     }
 }
 
-@Composable
-private fun SettingsFieldError(message: String) {
-    Text(message, fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
-}
-
 @Preview(showBackground = true, widthDp = 402, heightDp = 1500)
 @Composable
 private fun SettingsScreenPreview() {
     BuscadorDeCompañerosDeActividadesTheme(darkTheme = false) {
-        SettingsScreen(UserProfile.Sample, false, true, {}, {}, {}, {}, {}, {})
+        SettingsScreen(UserProfile.Sample, false, true, {}, {}, { _, _ -> }, {}, {}, {})
     }
 }

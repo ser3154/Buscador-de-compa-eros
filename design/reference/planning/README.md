@@ -27,8 +27,35 @@ Theme.kt selecciona automáticamente la paleta clara u oscura con isSystemInDark
 
 ## Mi perfil, Configuración y Mis estadísticas
 
-- `ProfileScreen.kt`: Mi perfil con estilo Instagram. Avatar con aro degradado, contadores (actividades, organizadas, amigos), biografía e intereses, botones Editar perfil / Ver perfil público / Compartir, historias destacadas «Solo para ti» (Mi círculo, Historial, Estadísticas, Ajustes, Nueva) y pestañas Próximas, Organizo e Historial (cuadrícula de 3 columnas).
-- `SettingsScreen.kt`: edita el perfil (nombre, usuario, correo, ciudad, biografía y foto JPG/PNG de hasta 10 MB), cambia entre modo claro y oscuro, activa la biometría, cambia la contraseña y cierra sesión. «Guardar cambios» actualiza Mi perfil.
-- `StatisticsScreen.kt`: filtros por periodo (7 días, 30 días, 3 meses, este año o un rango personalizado). Las cifras se calculan con `data/ActivityHistory.kt`; con «3 meses» coinciden con el diseño.
+- `ProfileScreen.kt`: estado «En línea» y biografía, tarjeta con foto o iniciales, nombre e intereses (abre el perfil público), botones redondos Editar perfil · Amigos · Compartir, y pestañas Historial y Próximas. Una cuenta nueva ve «Aún no tienes actividades registradas». El menú ☰ tiene Mis estadísticas, Configuración y Cerrar sesión.
+- `SettingsScreen.kt`: edita nombre, usuario, correo, ciudad, biografía, intereses y foto (JPG/PNG de hasta 10 MB); modo claro u oscuro, biometría, cambiar contraseña y cerrar sesión.
+- `StatisticsScreen.kt`: filtros por periodo (7 días, 30 días, 3 meses, este año o un rango personalizado) con las actividades de la cuenta activa.
 
-Los datos son de demostración y la fecha de referencia de las estadísticas es el 15 de octubre de 2026. Los iconos de estadísticas (`stats_*.xml`) y la foto `profile_cafe_apuntes.jpg` vienen del archivo de Figma.
+La fecha de referencia de las estadísticas es el 15 de octubre de 2026. Los iconos de estadísticas (`stats_*.xml`) y la foto `profile_cafe_apuntes.jpg` vienen del archivo de Figma.
+
+
+## Almacenamiento local con Room
+
+La base de datos es el archivo `coincide.db` del teléfono (`model/data/AppDatabase.kt`, versión 3) con cuatro tablas:
+
+- `usuarios`: una fila por cuenta. El correo y el usuario no se repiten. La contraseña se guarda como huella PBKDF2 con sal (`utilities/Contrasenas.kt`), nunca en texto.
+- `actividades_pasadas`: historial de cada usuario (columna `usuarioId`).
+- `ajustes`: modo oscuro, biometría y `usuarioActivoId` (la cuenta con la sesión abierta).
+- `notificaciones`: avisos de cada usuario (solicitudes de amistad, de participación, recordatorios, resumen y bienvenida), con `leida` y el estado de cada solicitud de amistad.
+
+De la versión 2 a la 3 hay una migración (`MIGRACION_2_3`): solo crea la tabla de notificaciones, así que las cuentas que ya existen no se borran.
+
+Flujo: pantalla → ViewModel (`viewmodel/`) → `CoincideRepositorio` → DAO → Room. Crear una cuenta en Registro guarda una fila en `usuarios` y abre la sesión; Mi perfil, Explorar y Mis estadísticas muestran los datos de esa cuenta. Para ver las tablas en vivo: Android Studio → App Inspection → Database Inspector.
+
+**Cuenta de demostración:** se crea sola la primera vez que se abre la app, con el historial de ejemplo. Su correo y contraseña están en `data/CuentaDemo.kt`.
+
+**Formatos de los campos** (`utilities/Validaciones.kt`): cada campo filtra lo que se escribe (por ejemplo, la fecha solo acepta números y se muestra como `DD / MM / AAAA`) y al enviar se revisa el formato completo (correo válido, contraseña de 8 caracteres con letras y números, mayoría de edad, fecha y hora futuras en Nueva actividad).
+
+
+## Notificaciones
+
+`NotificationsScreen.kt` (pestaña Notificaciones de la barra de abajo, con un globito rojo de no leídas). Muestra las notificaciones de la cuenta activa agrupadas en Hoy, Ayer y Anteriores, con filtro Todas / Sin leer y «Marcar como leídas».
+
+- Solicitud de amistad: Aceptar o Rechazar ahí mismo. Aceptar suma un amigo y las dos opciones bajan el número de «Amigos» en Mi perfil.
+- Solicitud para unirse a un plan → Solicitudes para participar. Recordatorio → Mis planes. Resumen → Mis estadísticas. Bienvenida → Configuración.
+- Una cuenta nueva recibe la notificación de bienvenida; la cuenta de demostración trae notificaciones de ejemplo.

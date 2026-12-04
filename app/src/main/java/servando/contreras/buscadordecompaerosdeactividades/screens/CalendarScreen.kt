@@ -87,8 +87,8 @@ fun CalendarScreen(
             Text(
                 "Actividades que organizas o a las que te uniste.",
                 color = PlanningColors.muted,
-                fontSize = 13.sp,
-                lineHeight = 19.sp
+                fontSize = 16.sp,
+                lineHeight = 23.sp
             )
 
             Row(
@@ -102,7 +102,7 @@ fun CalendarScreen(
                         .replaceFirstChar { it.titlecase(locale) },
                     modifier = Modifier.weight(1f),
                     textAlign = TextAlign.Center,
-                    fontSize = 18.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = PlanningColors.ink
                 )
@@ -124,7 +124,7 @@ fun CalendarScreen(
                                 dayLabel,
                                 modifier = Modifier.weight(1f),
                                 textAlign = TextAlign.Center,
-                                fontSize = 12.sp,
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = PlanningColors.muted
                             )
@@ -183,13 +183,13 @@ fun CalendarScreen(
                     Text(
                         "No tienes actividades para este día",
                         color = PlanningColors.ink,
-                        fontSize = 16.sp,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         "Elige otro día o explora nuevos planes.",
                         color = PlanningColors.muted,
-                        fontSize = 13.sp
+                        fontSize = 16.sp
                     )
                     PlanningAction("Explorar actividades", onExplore)
                 }
@@ -199,12 +199,12 @@ fun CalendarScreen(
                         val dateLabel = selectedDate
                             .format(DateTimeFormatter.ofPattern("EEE d MMM", locale))
                             .replaceFirstChar { it.titlecase(locale) }
-                        Text("$dateLabel · ${plan.time}", color = PlanningColors.teal, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                        Text(plan.title, color = PlanningColors.ink, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
+                        Text("$dateLabel · ${plan.time}", color = PlanningColors.teal, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text(plan.title, color = PlanningColors.ink, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
                         Text(
                             if (plan.distance.isNotBlank()) "${plan.place} · ${plan.distance}" else plan.place,
                             color = PlanningColors.muted,
-                            fontSize = 13.sp
+                            fontSize = 16.sp
                         )
                         PlanningBadge(if (plan.isOrganizer) "Organizas" else "Te uniste")
                         PlanningAction("Ver actividad", { onOpenActivity(plan.activityId) })
@@ -258,8 +258,8 @@ private fun CalendarDayCell(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 "$day",
-                fontSize = 13.sp,
-                lineHeight = 15.sp,
+                fontSize = 16.sp,
+                lineHeight = 18.sp,
                 color = contentColor,
                 fontWeight = if (isSelected || hasPlan || isToday) FontWeight.Bold else FontWeight.Normal
             )
@@ -284,7 +284,7 @@ private fun CalendarLegendItem(color: Color, label: String, dotColor: Color? = n
                 Box(Modifier.size(5.dp).clip(CircleShape).background(dotColor))
             }
         }
-        Text(label, fontSize = 12.sp, color = PlanningColors.muted)
+        Text(label, fontSize = 15.sp, color = PlanningColors.muted)
     }
 }
 
