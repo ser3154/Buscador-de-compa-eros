@@ -303,8 +303,26 @@ fun AppNavigation(
                 arguments = listOf(navArgument("activityId") { type = NavType.IntType })
             ) { backStackEntry ->
                 val id = backStackEntry.arguments?.getInt("activityId") ?: return@composable
-                val activity by remember(id) { activityViewModel.activity(id) }.collectAsState(initial = null)
-                ActivityDetailScreen(activity = activity, onBack = { navController.popBackStack() })
+                val user = authViewModel.currentUser
+                val activity by remember(id, user?.id) {
+                    activityViewModel.detail(id, user?.id)
+                }.collectAsState(initial = null)
+                ActivityDetailScreen(
+                    activity = activity,
+                    onBack = { navController.popBackStack() },
+                    onJoin = { user?.let { activityViewModel.join(id, it) } },
+                    onLeave = { user?.let { activityViewModel.leave(id, it.id) } },
+                    onEdit = { title, description, place ->
+                        user?.let { activityViewModel.edit(id, it.id, title, description, place) }
+                    },
+                    onDelete = {
+                        user?.let {
+                            activityViewModel.delete(id, it.id) {
+                                if (navController.currentBackStackEntry == backStackEntry) navController.popBackStack()
+                            }
+                        }
+                    }
+                )
             }
         }
     }

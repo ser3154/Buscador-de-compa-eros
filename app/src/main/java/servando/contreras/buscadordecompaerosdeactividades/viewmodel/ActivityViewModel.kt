@@ -2,6 +2,7 @@ package servando.contreras.buscadordecompaerosdeactividades.viewmodel
 
 import android.app.Application
 import androidx.lifecycle.*
+import androidx.room.withTransaction
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.*
@@ -10,6 +11,7 @@ import servando.contreras.buscadordecompaerosdeactividades.data.local.*
 import java.time.*
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
 
 data class CalendarActivityUi(val activityId: Int, val title: String, val date: LocalDate, val time: String, val dateTimeMillis: Long, val place: String, val distance: String, val isOrganizer: Boolean)
 data class ParticipationRequestUi(val requestId: Int, val activityId: Int, val title: String, val dateTimeLabel: String, val place: String, val organizerName: String, val occupiedSpots: Int, val maxParticipants: Int, val requesterName: String, val requesterNickname: String, val status: ParticipationStatus)
@@ -32,7 +34,6 @@ class ActivityViewModel(app: Application) : AndroidViewModel(app) {
     private val _busyRequestIds = MutableStateFlow<Set<Int>>(emptySet())
     private val _busyActivityIds = MutableStateFlow<Set<Int>>(emptySet())
     private val _requestFeedback = MutableStateFlow<RequestFeedback?>(null)
-
     val busyRequestIds: StateFlow<Set<Int>> = _busyRequestIds.asStateFlow()
     val busyActivityIds: StateFlow<Set<Int>> = _busyActivityIds.asStateFlow()
     val requestFeedback: StateFlow<RequestFeedback?> = _requestFeedback.asStateFlow()
@@ -57,6 +58,65 @@ class ActivityViewModel(app: Application) : AndroidViewModel(app) {
     fun clearFeedback() { _requestFeedback.value = null }
     fun activity(id: Int): Flow<ActivityItem?> = dao.observeById(id).map { it?.toItem() }
 
+    fun detail(id: Int, userId: Int?): Flow<ActivityItem?> =
+        combine(dao.observeById(id), requestDao.observeStatus(id, userId)) { activity, status ->
+            activity?.toItem()?.copy(participation = when {
+                userId != null && activity.creatorId == userId -> ParticipationState.CREATOR
+                status == "ACCEPTED" -> ParticipationState.PARTICIPANT
+                status == "PENDING" -> ParticipationState.PENDING
+                else -> ParticipationState.VISITOR
+            })
+        }
+
+    fun join(id: Int, user: UserEntity) {
+        viewModelScope.launch {
+            db.withTransaction {
+                val activity = requestDao.findActivityById(id) ?: return@withTransaction
+                if (activity.creatorId == user.id) return@withTransaction
+                val confirmed = parseConfirmedParticipants(activity.confirmed)
+                if (confirmed.size >= activity.maxParticipants) return@withTransaction
+                val existing = requestDao.findByActivityAndRequester(id, user.id)
+                if (existing != null) {
+                    if (existing.status != "REJECTED") return@withTransaction
+                    requestDao.deleteRequest(existing.id)
+                }
+                val status = if (activity.requiresApproval) ParticipationStatus.PENDING else ParticipationStatus.ACCEPTED
+                requestDao.insertIgnore(ParticipationRequestEntity(activityId = id, requesterId = user.id, status = status.name))
+                if (status == ParticipationStatus.ACCEPTED) {
+                    requestDao.updateActivityConfirmed(id, (confirmed + user.fullName.trim()).joinToString("|"))
+                }
+            }
+        }
+    }
+
+    fun leave(id: Int, userId: Int) {
+        viewModelScope.launch {
+            db.withTransaction {
+                val request = requestDao.findByActivityAndRequester(id, userId) ?: return@withTransaction
+                if (request.status == "ACCEPTED") {
+                    val activity = requestDao.findActivityById(id) ?: return@withTransaction
+                    val names = parseConfirmedParticipants(activity.confirmed).toMutableList()
+                    val name = requestDao.findUserName(userId)?.trim()
+                    val index = names.indexOfLast { it == name }
+                    if (index >= 0) names.removeAt(index)
+                    requestDao.updateActivityConfirmed(id, names.joinToString("|"))
+                }
+                requestDao.deleteRequest(request.id)
+            }
+        }
+    }
+
+    fun edit(id: Int, userId: Int, title: String, description: String, place: String) {
+        viewModelScope.launch { dao.edit(id, userId, title, description, place) }
+    }
+
+    fun delete(id: Int, userId: Int, onDone: () -> Unit) {
+        viewModelScope.launch {
+            dao.delete(id, userId)
+            onDone()
+        }
+    }
+
     fun create(title: String, category: String, description: String, dateTime: LocalDateTime, place: String, organizer: String, creatorId: Int?, onDone: () -> Unit) {
         viewModelScope.launch {
             dao.insert(ActivityEntity(title = title, category = category, description = description, dateTimeMillis = dateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), place = place, organizerName = organizer, confirmed = organizer, participation = ParticipationState.CREATOR.name, creatorId = creatorId))
@@ -77,3 +137,4 @@ class ActivityViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 }
+

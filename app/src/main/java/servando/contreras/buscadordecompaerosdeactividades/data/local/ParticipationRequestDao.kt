@@ -3,6 +3,7 @@ package servando.contreras.buscadordecompaerosdeactividades.data.local
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 
+
 data class CalendarActivityRow(val activityId: Int, val title: String, val dateTimeMillis: Long, val place: String, val distance: String, val isOrganizer: Boolean)
 data class RequestRow(val requestId: Int, val activityId: Int, val title: String, val dateTimeMillis: Long, val place: String, val organizerName: String, val maxParticipants: Int, val confirmed: String, val fullName: String, val nickname: String, val status: ParticipationStatus)
 data class AvailableActivityRow(val activityId: Int, val title: String, val category: String, val dateTimeMillis: Long, val place: String, val distance: String, val organizerName: String, val maxParticipants: Int, val confirmed: String)
@@ -22,6 +23,12 @@ interface ParticipationRequestDao {
 
     @Query("SELECT id AS activityId, title, category, dateTimeMillis, place, distance, organizerName, maxParticipants, confirmed FROM activities WHERE (creatorId IS NULL OR creatorId != :userId) AND dateTimeMillis > :nowMillis AND id NOT IN (SELECT activityId FROM participation_requests WHERE requesterId = :userId) ORDER BY dateTimeMillis")
     fun observeAvailableActivities(userId: Int, nowMillis: Long): Flow<List<AvailableActivityRow>>
+
+    @Query("SELECT status FROM participation_requests WHERE activityId = :activityId AND requesterId = :userId")
+    fun observeStatus(activityId: Int, userId: Int?): Flow<String?>
+
+    @Query("DELETE FROM participation_requests WHERE id = :requestId")
+    suspend fun deleteRequest(requestId: Int)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertIgnore(request: ParticipationRequestEntity): Long
     @Query("SELECT * FROM participation_requests WHERE id = :requestId") suspend fun findById(requestId: Int): ParticipationRequestEntity?
