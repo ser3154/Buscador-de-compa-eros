@@ -16,13 +16,13 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.compose.currentBackStackEntryAsState
 import servando.contreras.buscadordecompaerosdeactividades.componenets.CoincideNavigationBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import servando.contreras.buscadordecompaerosdeactividades.screens.CalendarScreen
 import servando.contreras.buscadordecompaerosdeactividades.screens.ParticipationRequestsScreen
-import servando.contreras.buscadordecompaerosdeactividades.screens.ParticipationDecision
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -63,15 +63,18 @@ fun AppNavigation(
     val authViewModel: AuthViewModel = viewModel()
     val activityViewModel: ActivityViewModel = viewModel()
     val activities by activityViewModel.activities.collectAsState()
+    val currentUserId = authViewModel.currentUser?.id
+    LaunchedEffect(currentUserId) {
+        activityViewModel.setCurrentUser(currentUserId)
+    }
     var loginError by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val biometricEnabled = authViewModel.biometricEnabled
     var registerError by remember { mutableStateOf<String?>(null) }
-    var elenaDecision by rememberSaveable { mutableStateOf(ParticipationDecision.PENDING) }
-    var diegoDecision by rememberSaveable { mutableStateOf(ParticipationDecision.PENDING) }
     var profile by rememberSaveable(stateSaver = UserProfile.Saver) { mutableStateOf(UserProfile.Sample) }
     var forgotError by remember { mutableStateOf<String?>(null) }
     fun syncProfile() {
+        activityViewModel.setCurrentUser(authViewModel.currentUser?.id)
         authViewModel.currentUser?.let { u ->
             profile = UserProfile(
                 fullName = u.fullName, username = u.nickname, email = u.email,
@@ -226,19 +229,29 @@ fun AppNavigation(
             }
 
             composable(Routes.CALENDAR) {
+                val calendarActivities by activityViewModel.calendarActivities.collectAsState()
                 CalendarScreen(
-                    onBack = { navController.popBackStack() },
-                    onRequests = { navController.navigate(Routes.PARTICIPATION_REQUESTS) { launchSingleTop = true } }
+                    activities = calendarActivities,
+                    onBack = { if (!navController.popBackStack()) openMainRoute(Routes.EXPLORE) },
+                    onExplore = { openMainRoute(Routes.EXPLORE) },
+                    onOpenActivity = { navController.navigate(Routes.activityDetail(it)) },
+                    onRequests = { activityViewModel.refreshAvailableClock(); navController.navigate(Routes.PARTICIPATION_REQUESTS) { launchSingleTop = true } }
                 )
             }
 
             composable(Routes.PARTICIPATION_REQUESTS) {
+                val received by activityViewModel.receivedRequests.collectAsState()
+                val sent by activityViewModel.sentRequests.collectAsState()
+                val available by activityViewModel.availableActivities.collectAsState()
+                val busyReq by activityViewModel.busyRequestIds.collectAsState()
+                val busyAct by activityViewModel.busyActivityIds.collectAsState()
+                val feedback by activityViewModel.requestFeedback.collectAsState()
+                LaunchedEffect(currentUserId) { activityViewModel.refreshAvailableClock() }
                 ParticipationRequestsScreen(
-                    decisions = listOf(elenaDecision, diegoDecision),
-                    onDecision = { index, decision ->
-                        if (index == 0) elenaDecision = decision else diegoDecision = decision
-                    },
-                    onBack = { navController.popBackStack() }
+                    received, sent, available, busyReq, busyAct, feedback,
+                    activityViewModel::clearFeedback, activityViewModel::requestParticipation, activityViewModel::updateRequestStatus,
+                    { navController.navigate(Routes.activityDetail(it)) }, { openMainRoute(Routes.EXPLORE) },
+                    { if (!navController.popBackStack()) openMainRoute(Routes.CALENDAR) }
                 )
             }
 
@@ -268,6 +281,11 @@ fun AppNavigation(
                     onChangePassword = { navController.navigate(Routes.FORGOT) },
                     onLogout = {
                         authViewModel.logout()
+                        activityViewModel.setCurrentUser(null)
+                        navController.clearBackStack(Routes.CALENDAR)
+                        navController.clearBackStack(Routes.PARTICIPATION_REQUESTS)
+                        navController.clearBackStack(Routes.PROFILE)
+                        navController.clearBackStack(Routes.NEW_ACTIVITY)
                         navController.navigate(Routes.LOGIN) {
                             popUpTo(navController.graph.id) { inclusive = true }
                         }

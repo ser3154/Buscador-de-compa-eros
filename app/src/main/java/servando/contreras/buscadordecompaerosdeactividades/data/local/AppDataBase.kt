@@ -1,39 +1,29 @@
 package servando.contreras.buscadordecompaerosdeactividades.data.local
 
 import android.content.Context
-import androidx.room.Database
-import androidx.room.Room
+import androidx.room.*
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import androidx.room.RoomDatabase
 
-@Database(entities = [UserEntity::class, ActivityEntity::class, ActivityParticipation::class], version = 2, exportSchema = false)
+@Database(entities = [UserEntity::class, ActivityEntity::class, ParticipationRequestEntity::class], version = 2, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
     abstract fun activityDao(): ActivityDao
+    abstract fun participationRequestDao(): ParticipationRequestDao
 
     companion object {
-        private val migration1to2 = object : Migration(1, 2) {
+        val MIGRATION_1_2: Migration = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE activities ADD COLUMN requiresApproval INTEGER NOT NULL DEFAULT 0")
-                db.execSQL("UPDATE activities SET requiresApproval = 1 WHERE participation = 'PENDING'")
-                db.execSQL("""
-                    CREATE TABLE activity_participation (
-                        activityId INTEGER NOT NULL, userId INTEGER NOT NULL,
-                        name TEXT NOT NULL, state TEXT NOT NULL,
-                        PRIMARY KEY(activityId, userId),
-                        FOREIGN KEY(activityId) REFERENCES activities(id) ON DELETE CASCADE
-                    )
-                """.trimIndent())
+                db.execSQL("CREATE TABLE IF NOT EXISTS `participation_requests` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `activityId` INTEGER NOT NULL, `requesterId` INTEGER NOT NULL, `status` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, FOREIGN KEY(`activityId`) REFERENCES `activities`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(`requesterId`) REFERENCES `users`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_participation_requests_activityId_requesterId` ON `participation_requests` (`activityId`, `requesterId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_participation_requests_activityId` ON `participation_requests` (`activityId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_participation_requests_requesterId` ON `participation_requests` (`requesterId`)")
             }
         }
-
         @Volatile private var INSTANCE: AppDatabase? = null
-
         fun get(context: Context): AppDatabase = INSTANCE ?: synchronized(this) {
-            INSTANCE ?: Room.databaseBuilder(
-                context.applicationContext, AppDatabase::class.java, "coincide.db"
-            ).addMigrations(migration1to2).build().also { INSTANCE = it }
+            INSTANCE ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "coincide.db")
+                .addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
         }
     }
 }
