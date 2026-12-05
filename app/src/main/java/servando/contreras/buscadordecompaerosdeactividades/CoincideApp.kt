@@ -7,12 +7,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import servando.contreras.buscadordecompaerosdeactividades.data.local.AppDatabase
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.AuthRepository
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.RoomAuthRepository
 import servando.contreras.buscadordecompaerosdeactividades.model.data.CoincideRepositorio
 
 class CoincideApp : Application() {
 
     private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    val authRepository: AuthRepository by lazy {
+        RoomAuthRepository(this, AppDatabase.get(this).userDao())
+    }
     val repositorio: CoincideRepositorio by lazy { CoincideRepositorio(AppDatabase.get(this)) }
 
     override fun onCreate() {

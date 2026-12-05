@@ -68,22 +68,22 @@ class ActivityViewModel(app: Application) : AndroidViewModel(app) {
             })
         }
 
-    fun join(id: Int, user: UserEntity) {
+    fun join(id: Int, userId: Int, userName: String) {
         viewModelScope.launch {
             db.withTransaction {
                 val activity = requestDao.findActivityById(id) ?: return@withTransaction
-                if (activity.creatorId == user.id) return@withTransaction
+                if (activity.creatorId == userId) return@withTransaction
                 val confirmed = parseConfirmedParticipants(activity.confirmed)
                 if (confirmed.size >= activity.maxParticipants) return@withTransaction
-                val existing = requestDao.findByActivityAndRequester(id, user.id)
+                val existing = requestDao.findByActivityAndRequester(id, userId)
                 if (existing != null) {
                     if (existing.status != "REJECTED") return@withTransaction
                     requestDao.deleteRequest(existing.id)
                 }
                 val status = if (activity.requiresApproval) ParticipationStatus.PENDING else ParticipationStatus.ACCEPTED
-                requestDao.insertIgnore(ParticipationRequestEntity(activityId = id, requesterId = user.id, status = status.name))
+                requestDao.insertIgnore(ParticipationRequestEntity(activityId = id, requesterId = userId, status = status.name))
                 if (status == ParticipationStatus.ACCEPTED) {
-                    requestDao.updateActivityConfirmed(id, (confirmed + user.fullName.trim()).joinToString("|"))
+                    requestDao.updateActivityConfirmed(id, (confirmed + userName.trim()).joinToString("|"))
                 }
             }
         }

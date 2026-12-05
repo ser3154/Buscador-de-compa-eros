@@ -1,41 +1,39 @@
 package servando.contreras.buscadordecompaerosdeactividades.viewmodel
 
 import android.app.Application
-import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
-import servando.contreras.buscadordecompaerosdeactividades.data.local.AppDatabase
-import servando.contreras.buscadordecompaerosdeactividades.data.local.PasswordHasher
-import servando.contreras.buscadordecompaerosdeactividades.data.local.UserEntity
+import servando.contreras.buscadordecompaerosdeactividades.CoincideApp
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthRegistration
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthResult
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthUser
 
 class AuthViewModel(app: Application) : AndroidViewModel(app) {
-    private val userDao = AppDatabase.get(app).userDao()
-    private val prefs = app.getSharedPreferences("session", Context.MODE_PRIVATE)
+    private val authRepository = getApplication<CoincideApp>().authRepository
 
-    var currentUser by mutableStateOf<UserEntity?>(null)
+    var currentUser by mutableStateOf<AuthUser?>(null)
         private set
 
-    var biometricEnabled by mutableStateOf(prefs.getBoolean("biometric_enabled", true))
+    var biometricEnabled by mutableStateOf(authRepository.biometricEnabled)
         private set
 
     fun updateBiometric(enabled: Boolean) {
+        authRepository.setBiometricEnabled(enabled)
         biometricEnabled = enabled
-        prefs.edit().putBoolean("biometric_enabled", enabled).apply()
     }
 
     fun login(email: String, password: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
         viewModelScope.launch {
-            val user = userDao.findByEmail(email.trim().lowercase())
-            if (user != null && user.passwordHash == PasswordHasher.hash(password)) {
-                currentUser = user
-                prefs.edit().putInt("last_user_id", user.id).apply()
-                onSuccess()
-            } else {
-                onError("Correo o contraseña incorrectos.")
+            when (val result = authRepository.login(email, password)) {
+                is AuthResult.Success -> {
+                    currentUser = result.value
+                    onSuccess()
+                }
+                is AuthResult.Failure -> onError(result.message)
             }
         }
     }
@@ -46,43 +44,47 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         onSuccess: () -> Unit, onError: (String) -> Unit
     ) {
         viewModelScope.launch {
-            val normalizedEmail = email.trim().lowercase()
-            if (userDao.findByEmail(normalizedEmail) != null) {
-                onError("Ya existe una cuenta con ese correo.")
-                return@launch
-            }
-            val user = UserEntity(
-                fullName = fullName, nickname = nickname, gender = gender,
-                email = normalizedEmail, birthDate = birthDate,
-                passwordHash = PasswordHasher.hash(password), photoUri = photoUri
+            val registration = AuthRegistration(
+                fullName = fullName,
+                nickname = nickname,
+                gender = gender,
+                email = email,
+                birthDate = birthDate,
+                password = password,
+                photoUri = photoUri
             )
-            val id = userDao.insert(user)
-            currentUser = user.copy(id = id.toInt())
-            prefs.edit().putInt("last_user_id", id.toInt()).apply()
-            onSuccess()
+            when (val result = authRepository.register(registration)) {
+                is AuthResult.Success -> {
+                    currentUser = result.value
+                    onSuccess()
+                }
+                is AuthResult.Failure -> onError(result.message)
+            }
         }
     }
 
-
     fun loginWithBiometric(onSuccess: () -> Unit, onError: (String) -> Unit) {
         viewModelScope.launch {
-            val id = prefs.getInt("last_user_id", -1)
-            val user = if (id == -1) null else userDao.findById(id)
-            if (user != null) {
-                currentUser = user
-                onSuccess()
-            } else {
-                onError("Inicia sesión una vez con tu contraseña para activar la biometría.")
+            when (val result = authRepository.loginWithBiometric()) {
+                is AuthResult.Success -> {
+                    currentUser = result.value
+                    onSuccess()
+                }
+                is AuthResult.Failure -> onError(result.message)
             }
         }
     }
 
     fun resetPassword(email: String, newPassword: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
         viewModelScope.launch {
-            val updated = userDao.updatePassword(email.trim().lowercase(), PasswordHasher.hash(newPassword))
-            if (updated > 0) onSuccess() else onError("No existe una cuenta con ese correo.")
+            when (val result = authRepository.resetPassword(email, newPassword)) {
+                is AuthResult.Success -> onSuccess()
+                is AuthResult.Failure -> onError(result.message)
+            }
         }
     }
 
-    fun logout() { currentUser = null }
+    fun logout() {
+        currentUser = null
+    }
 }

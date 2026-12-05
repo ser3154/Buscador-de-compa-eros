@@ -349,7 +349,7 @@ fun AppNavigation(
                 ActivityDetailScreen(
                     activity = activity,
                     onBack = { navController.popBackStack() },
-                    onJoin = { user?.let { activityViewModel.join(id, it) } },
+                    onJoin = { user?.let { activityViewModel.join(id, it.id, it.fullName) } },
                     onLeave = { user?.let { activityViewModel.leave(id, it.id) } },
                     onEdit = { title, description, place ->
                         user?.let { activityViewModel.edit(id, it.id, title, description, place) }
