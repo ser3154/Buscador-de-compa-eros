@@ -2,8 +2,8 @@ package servando.contreras.buscadordecompaerosdeactividades.data.local
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import servando.contreras.buscadordecompaerosdeactividades.data.ActivityItem
-import servando.contreras.buscadordecompaerosdeactividades.data.ParticipationState
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.ActivityItem
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationState
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter

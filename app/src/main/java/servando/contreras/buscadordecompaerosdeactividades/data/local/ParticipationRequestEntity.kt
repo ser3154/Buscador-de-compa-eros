@@ -4,16 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
-
-enum class ParticipationStatus(val label: String) {
-    PENDING("Pendiente"),
-    ACCEPTED("Aceptada"),
-    REJECTED("Rechazada");
-
-    companion object {
-        fun fromStored(value: String) = entries.firstOrNull { it.name == value } ?: PENDING
-    }
-}
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationStatus
 
 /** El índice único impide que un usuario tenga más de una solicitud para la misma actividad. */
 @Entity(
@@ -44,11 +35,6 @@ data class ParticipationRequestEntity(
     val requesterId: Int,
     val status: String = ParticipationStatus.PENDING.name,
     val createdAtMillis: Long = System.currentTimeMillis()
-)
-
-data class RequestFeedback(
-    val message: String,
-    val isError: Boolean = false
 )
 
 fun parseConfirmedParticipants(confirmed: String): List<String> =

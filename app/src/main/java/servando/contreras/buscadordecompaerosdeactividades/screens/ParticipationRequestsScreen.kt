@@ -19,16 +19,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import servando.contreras.buscadordecompaerosdeactividades.componenets.*
 import servando.contreras.buscadordecompaerosdeactividades.data.initialsOf
-import servando.contreras.buscadordecompaerosdeactividades.data.local.ParticipationStatus
-import servando.contreras.buscadordecompaerosdeactividades.data.local.RequestFeedback
-import servando.contreras.buscadordecompaerosdeactividades.viewmodel.AvailableActivityUi
-import servando.contreras.buscadordecompaerosdeactividades.viewmodel.ParticipationRequestUi
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationStatus
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.RequestFeedback
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.AvailableActivity
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationRequest
 
 @Composable
 fun ParticipationRequestsScreen(
-    receivedRequests: List<ParticipationRequestUi>,
-    sentRequests: List<ParticipationRequestUi>,
-    availableActivities: List<AvailableActivityUi>,
+    receivedRequests: List<ParticipationRequest>,
+    sentRequests: List<ParticipationRequest>,
+    availableActivities: List<AvailableActivity>,
     busyRequestIds: Set<Int>,
     busyActivityIds: Set<Int>,
     feedback: RequestFeedback?,
@@ -148,7 +148,7 @@ private fun formatCapacity(occupiedSpots: Int, maxParticipants: Int): String {
 
 @Composable
 private fun ReceivedRequestsSection(
-    requests: List<ParticipationRequestUi>,
+    requests: List<ParticipationRequest>,
     busyRequestIds: Set<Int>,
     onUpdateStatus: (Int, ParticipationStatus) -> Unit,
     onStartReject: (Int) -> Unit,
@@ -232,8 +232,8 @@ private fun ReceivedRequestsSection(
 
 @Composable
 private fun SentAndAvailableSection(
-    sentRequests: List<ParticipationRequestUi>,
-    availableActivities: List<AvailableActivityUi>,
+    sentRequests: List<ParticipationRequest>,
+    availableActivities: List<AvailableActivity>,
     busyActivityIds: Set<Int>,
     onRequestParticipation: (Int) -> Unit,
     onOpenActivity: (Int) -> Unit,
@@ -407,7 +407,7 @@ private fun ParticipationRequestsPreview() {
     servando.contreras.buscadordecompaerosdeactividades.ui.theme.BuscadorDeCompañerosDeActividadesTheme {
         ParticipationRequestsScreen(
             receivedRequests = listOf(
-                ParticipationRequestUi(1, 10, "Caminata por el parque", "Vie 4 dic 2026 · 10:00", "Entrada principal", "Ana García", 1, 8, "Luis Pérez", "luisp", ParticipationStatus.PENDING)
+                ParticipationRequest(1, 10, "Caminata por el parque", "Vie 4 dic 2026 · 10:00", "Entrada principal", "Ana García", 1, 8, "Luis Pérez", "luisp", ParticipationStatus.PENDING)
             ),
             sentRequests = emptyList(),
             availableActivities = emptyList(),

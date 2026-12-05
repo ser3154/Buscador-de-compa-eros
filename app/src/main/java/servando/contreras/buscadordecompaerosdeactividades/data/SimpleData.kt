@@ -1,5 +1,8 @@
 package servando.contreras.buscadordecompaerosdeactividades.data
 
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.ActivityItem
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationState
+
 object SampleData {
 
     val filterCategories = listOf("Todo", "Deporte", "Estudio", "Hobby", "Social", "Comida")

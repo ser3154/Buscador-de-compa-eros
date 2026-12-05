@@ -1,4 +1,4 @@
-package servando.contreras.buscadordecompaerosdeactividades.domain.repository
+package servando.contreras.buscadordecompaerosdeactividades.data.repository
 
 import android.content.Context
 import servando.contreras.buscadordecompaerosdeactividades.data.local.PasswordHasher
@@ -7,6 +7,7 @@ import servando.contreras.buscadordecompaerosdeactividades.data.local.UserEntity
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthRegistration
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthResult
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthUser
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.AuthRepository
 
 class RoomAuthRepository(
     context: Context,

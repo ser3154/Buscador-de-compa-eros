@@ -1,6 +1,4 @@
-package servando.contreras.buscadordecompaerosdeactividades.data
-
-import androidx.annotation.DrawableRes
+package servando.contreras.buscadordecompaerosdeactividades.domain.model
 
 enum class ParticipationState { VISITOR, PENDING, PARTICIPANT, CREATOR }
 
@@ -20,5 +18,5 @@ data class ActivityItem(
     val requiresApproval: Boolean = false,
     val priceRange: String = "Gratis",
     val participation: ParticipationState = ParticipationState.VISITOR,
-    @DrawableRes val imageRes: Int? = null
+    val imageRes: Int? = null
 )

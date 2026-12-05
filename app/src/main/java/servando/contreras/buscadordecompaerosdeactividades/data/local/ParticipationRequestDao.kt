@@ -6,6 +6,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationStatus
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.RequestFeedback
 
 data class CalendarActivityRow(
     val activityId: Int,

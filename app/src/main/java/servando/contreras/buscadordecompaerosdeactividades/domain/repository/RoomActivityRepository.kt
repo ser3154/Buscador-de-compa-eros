@@ -1,0 +1,193 @@
+package servando.contreras.buscadordecompaerosdeactividades.domain.repository
+
+import androidx.room.withTransaction
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.ActivityItem
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationState
+import servando.contreras.buscadordecompaerosdeactividades.data.local.ActivityEntity
+import servando.contreras.buscadordecompaerosdeactividades.data.local.AppDatabase
+import servando.contreras.buscadordecompaerosdeactividades.data.local.AvailableActivityRow
+import servando.contreras.buscadordecompaerosdeactividades.data.local.CalendarActivityRow
+import servando.contreras.buscadordecompaerosdeactividades.data.local.ParticipationRequestEntity
+import servando.contreras.buscadordecompaerosdeactividades.data.local.RequestRow
+import servando.contreras.buscadordecompaerosdeactividades.data.local.SeedData
+import servando.contreras.buscadordecompaerosdeactividades.data.local.parseConfirmedParticipants
+import servando.contreras.buscadordecompaerosdeactividades.data.local.toItem
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.AvailableActivity
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.CalendarActivity
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationRequest
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationStatus
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.RequestFeedback
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val spanishLocale = Locale.forLanguageTag("es-MX")
+private val dateFormatter = DateTimeFormatter.ofPattern("EEE d MMM yyyy", spanishLocale)
+private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+private fun toLocalDateTime(millis: Long) = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDateTime()
+private fun formatDateTime(millis: Long) = toLocalDateTime(millis).let {
+    "${it.format(dateFormatter).replaceFirstChar { first -> first.titlecase(spanishLocale) }} · ${it.format(timeFormatter)}"
+}
+
+class RoomActivityRepository(private val database: AppDatabase) : ActivityRepository {
+    private val activityDao = database.activityDao()
+    private val requestDao = database.participationRequestDao()
+
+    override val activities: Flow<List<ActivityItem>> =
+        activityDao.observeAll().map { rows -> rows.map { it.toItem() } }
+
+    override fun calendarActivities(userId: Int): Flow<List<CalendarActivity>> =
+        requestDao.observeCalendarActivities(userId).map { rows -> rows.map { it.toDomain() } }
+
+    override fun receivedRequests(userId: Int): Flow<List<ParticipationRequest>> =
+        requestDao.observeReceivedRequests(userId).map { rows -> rows.map { it.toDomain() } }
+
+    override fun sentRequests(userId: Int): Flow<List<ParticipationRequest>> =
+        requestDao.observeSentRequests(userId).map { rows -> rows.map { it.toDomain() } }
+
+    override fun availableActivities(userId: Int, nowMillis: Long): Flow<List<AvailableActivity>> =
+        requestDao.observeAvailableActivities(userId, nowMillis).map { rows -> rows.map { it.toDomain() } }
+
+    override fun activity(id: Int): Flow<ActivityItem?> =
+        activityDao.observeById(id).map { it?.toItem() }
+
+    override fun detail(id: Int, userId: Int?): Flow<ActivityItem?> =
+        combine(activityDao.observeById(id), requestDao.observeStatus(id, userId)) { entity, status ->
+            entity?.toItem()?.copy(
+                participation = when {
+                    userId != null && entity.creatorId == userId -> ParticipationState.CREATOR
+                    status == ParticipationStatus.ACCEPTED.name -> ParticipationState.PARTICIPANT
+                    status == ParticipationStatus.PENDING.name -> ParticipationState.PENDING
+                    else -> ParticipationState.VISITOR
+                }
+            )
+        }
+
+    override suspend fun seedActivitiesIfEmpty() {
+        if (activityDao.count() == 0) activityDao.insertAll(SeedData.activities)
+    }
+
+    override suspend fun join(activityId: Int, userId: Int, userName: String) {
+        database.withTransaction {
+            val activity = requestDao.findActivityById(activityId) ?: return@withTransaction
+            if (activity.creatorId == userId) return@withTransaction
+            val confirmed = parseConfirmedParticipants(activity.confirmed)
+            if (confirmed.size >= activity.maxParticipants) return@withTransaction
+            val existing = requestDao.findByActivityAndRequester(activityId, userId)
+            if (existing != null) {
+                if (existing.status != ParticipationStatus.REJECTED.name) return@withTransaction
+                requestDao.deleteRequest(existing.id)
+            }
+            val status = if (activity.requiresApproval) ParticipationStatus.PENDING else ParticipationStatus.ACCEPTED
+            requestDao.insertIgnore(
+                ParticipationRequestEntity(
+                    activityId = activityId,
+                    requesterId = userId,
+                    status = status.name
+                )
+            )
+            if (status == ParticipationStatus.ACCEPTED) {
+                requestDao.updateActivityConfirmed(activityId, (confirmed + userName.trim()).joinToString("|"))
+            }
+        }
+    }
+
+    override suspend fun leave(activityId: Int, userId: Int) {
+        database.withTransaction {
+            val request = requestDao.findByActivityAndRequester(activityId, userId) ?: return@withTransaction
+            if (request.status == ParticipationStatus.ACCEPTED.name) {
+                val activity = requestDao.findActivityById(activityId) ?: return@withTransaction
+                val names = parseConfirmedParticipants(activity.confirmed).toMutableList()
+                val name = requestDao.findUserName(userId)?.trim()
+                val index = names.indexOfLast { it == name }
+                if (index >= 0) names.removeAt(index)
+                requestDao.updateActivityConfirmed(activityId, names.joinToString("|"))
+            }
+            requestDao.deleteRequest(request.id)
+        }
+    }
+
+    override suspend fun edit(activityId: Int, userId: Int, title: String, description: String, place: String) {
+        activityDao.edit(activityId, userId, title, description, place)
+    }
+
+    override suspend fun delete(activityId: Int, userId: Int) {
+        activityDao.delete(activityId, userId)
+    }
+
+    override suspend fun create(
+        title: String,
+        category: String,
+        description: String,
+        dateTime: LocalDateTime,
+        place: String,
+        organizer: String,
+        creatorId: Int?
+    ) {
+        val dateTimeMillis = dateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        activityDao.insert(
+            ActivityEntity(
+                title = title,
+                category = category,
+                description = description,
+                dateTimeMillis = dateTimeMillis,
+                place = place,
+                organizerName = organizer,
+                confirmed = organizer,
+                participation = ParticipationState.CREATOR.name,
+                creatorId = creatorId
+            )
+        )
+    }
+
+    override suspend fun requestParticipation(activityId: Int, requesterId: Int): RequestFeedback =
+        requestDao.requestParticipation(activityId, requesterId)
+
+    override suspend fun updateRequestStatus(
+        requestId: Int,
+        organizerId: Int,
+        status: ParticipationStatus
+    ): RequestFeedback = requestDao.changeStatus(requestId, organizerId, status)
+
+    private fun CalendarActivityRow.toDomain() = CalendarActivity(
+        activityId = activityId,
+        title = title,
+        date = toLocalDateTime(dateTimeMillis).toLocalDate(),
+        time = toLocalDateTime(dateTimeMillis).format(timeFormatter),
+        dateTimeMillis = dateTimeMillis,
+        place = place,
+        distance = distance,
+        isOrganizer = isOrganizer
+    )
+
+    private fun RequestRow.toDomain() = ParticipationRequest(
+        requestId = requestId,
+        activityId = activityId,
+        title = title,
+        dateTimeLabel = formatDateTime(dateTimeMillis),
+        place = place,
+        organizerName = organizerName,
+        occupiedSpots = parseConfirmedParticipants(confirmed).size,
+        maxParticipants = maxParticipants,
+        requesterName = fullName,
+        requesterNickname = nickname,
+        status = status
+    )
+
+    private fun AvailableActivityRow.toDomain() = AvailableActivity(
+        activityId = activityId,
+        title = title,
+        category = category,
+        dateTimeLabel = formatDateTime(dateTimeMillis),
+        place = place,
+        distance = distance,
+        organizerName = organizerName,
+        occupiedSpots = parseConfirmedParticipants(confirmed).size,
+        maxParticipants = maxParticipants
+    )
+}

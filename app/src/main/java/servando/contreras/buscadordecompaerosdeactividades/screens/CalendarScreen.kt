@@ -25,7 +25,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import servando.contreras.buscadordecompaerosdeactividades.componenets.*
-import servando.contreras.buscadordecompaerosdeactividades.viewmodel.CalendarActivityUi
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.CalendarActivity
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -33,7 +33,7 @@ import java.util.Locale
 
 @Composable
 fun CalendarScreen(
-    activities: List<CalendarActivityUi>,
+    activities: List<CalendarActivity>,
     onBack: () -> Unit,
     onExplore: () -> Unit,
     onOpenActivity: (Int) -> Unit,
@@ -295,8 +295,8 @@ private fun CalendarScreenPreview() {
     servando.contreras.buscadordecompaerosdeactividades.ui.theme.BuscadorDeCompañerosDeActividadesTheme {
         CalendarScreen(
             activities = listOf(
-                CalendarActivityUi(1, "Caminata por el parque", today, "09:30", 1L, "Entrada principal", "1.2 km", true),
-                CalendarActivityUi(2, "Café, apuntes y foco", today, "16:30", 2L, "Café La Bicicleta", "0.8 km", false)
+                CalendarActivity(1, "Caminata por el parque", today, "09:30", 1L, "Entrada principal", "1.2 km", true),
+                CalendarActivity(2, "Café, apuntes y foco", today, "16:30", 2L, "Café La Bicicleta", "0.8 km", false)
             ),
             onBack = {},
             onExplore = {},

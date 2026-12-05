@@ -1,6 +1,6 @@
 package servando.contreras.buscadordecompaerosdeactividades.data.local
 
-import servando.contreras.buscadordecompaerosdeactividades.data.ParticipationState
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationState
 import java.time.LocalDateTime
 import java.time.ZoneId
 
