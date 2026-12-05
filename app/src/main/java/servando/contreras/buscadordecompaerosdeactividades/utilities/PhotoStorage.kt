@@ -1,4 +1,4 @@
-package servando.contreras.buscadordecompaerosdeactividades.utils
+package servando.contreras.buscadordecompaerosdeactividades.utilities
 
 import android.content.Context
 import android.net.Uri

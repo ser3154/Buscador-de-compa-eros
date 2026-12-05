@@ -1,4 +1,5 @@
-package servando.contreras.buscadordecompaerosdeactividades.utils
+package servando.contreras.buscadordecompaerosdeactividades.utilities
+
 
 import android.content.Context
 import androidx.biometric.BiometricManager

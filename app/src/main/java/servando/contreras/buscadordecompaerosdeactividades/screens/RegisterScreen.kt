@@ -38,10 +38,10 @@ import servando.contreras.buscadordecompaerosdeactividades.ui.theme.CoincideDark
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.CoincideHint
 import servando.contreras.buscadordecompaerosdeactividades.utilities.Filtro
 import servando.contreras.buscadordecompaerosdeactividades.utilities.Validar
-import servando.contreras.buscadordecompaerosdeactividades.utils.canUseBiometrics
-import servando.contreras.buscadordecompaerosdeactividades.utils.copyToInternalStorage
-import servando.contreras.buscadordecompaerosdeactividades.utils.createCameraUri
-import servando.contreras.buscadordecompaerosdeactividades.utils.showBiometricPrompt
+import servando.contreras.buscadordecompaerosdeactividades.utilities.canUseBiometrics
+import servando.contreras.buscadordecompaerosdeactividades.utilities.copyToInternalStorage
+import servando.contreras.buscadordecompaerosdeactividades.utilities.createCameraUri
+import servando.contreras.buscadordecompaerosdeactividades.utilities.showBiometricPrompt
 import java.time.Instant
 import java.time.LocalDate
 import java.time.Period
