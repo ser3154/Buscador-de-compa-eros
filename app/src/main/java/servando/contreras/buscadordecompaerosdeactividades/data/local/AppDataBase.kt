@@ -1,17 +1,50 @@
 package servando.contreras.buscadordecompaerosdeactividades.data.local
 
 import android.content.Context
-import androidx.room.*
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import servando.contreras.buscadordecompaerosdeactividades.model.data.ActividadDao
+import servando.contreras.buscadordecompaerosdeactividades.model.data.ActividadPasadaEntity
+import servando.contreras.buscadordecompaerosdeactividades.model.data.AjustesDao
+import servando.contreras.buscadordecompaerosdeactividades.model.data.AjustesEntity
+import servando.contreras.buscadordecompaerosdeactividades.model.data.Convertidores
+import servando.contreras.buscadordecompaerosdeactividades.model.data.NotificacionDao
+import servando.contreras.buscadordecompaerosdeactividades.model.data.NotificacionEntity
+import servando.contreras.buscadordecompaerosdeactividades.model.data.UsuarioDao
+import servando.contreras.buscadordecompaerosdeactividades.model.data.UsuarioEntity
 
-@Database(entities = [UserEntity::class, ActivityEntity::class, ParticipationRequestEntity::class, ActivityParticipation::class], version = 3, exportSchema = false)
+@Database(
+    entities = [
+        UserEntity::class,
+        ActivityEntity::class,
+        ParticipationRequestEntity::class,
+        ActivityParticipation::class,
+        UsuarioEntity::class,
+        AjustesEntity::class,
+        ActividadPasadaEntity::class,
+        NotificacionEntity::class
+    ],
+    version = 4,
+    exportSchema = false
+)
+@TypeConverters(Convertidores::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
     abstract fun activityDao(): ActivityDao
     abstract fun participationRequestDao(): ParticipationRequestDao
+    abstract fun usuarioDao(): UsuarioDao
+    abstract fun ajustesDao(): AjustesDao
+    abstract fun actividadDao(): ActividadDao
+    abstract fun notificacionDao(): NotificacionDao
 
     companion object {
+        @Volatile
+        private var INSTANCE: AppDatabase? = null
+
         val MIGRATION_1_2: Migration = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS `participation_requests` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `activityId` INTEGER NOT NULL, `requesterId` INTEGER NOT NULL, `status` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, FOREIGN KEY(`activityId`) REFERENCES `activities`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(`requesterId`) REFERENCES `users`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
@@ -20,6 +53,7 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_participation_requests_requesterId` ON `participation_requests` (`requesterId`)")
             }
         }
+
         private val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 MIGRATION_1_2.migrate(db)
@@ -37,7 +71,6 @@ abstract class AppDatabase : RoomDatabase() {
                         FOREIGN KEY(activityId) REFERENCES activities(id) ON DELETE CASCADE
                     )
                 """.trimIndent())
-                //Importa los registros de detalle al historial que usa el calendario
                 db.execSQL("""
                     UPDATE activities SET confirmed =
                         CASE WHEN confirmed = '' THEN '' ELSE confirmed || '|' END ||
@@ -56,10 +89,17 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        @Volatile private var INSTANCE: AppDatabase? = null
         fun get(context: Context): AppDatabase = INSTANCE ?: synchronized(this) {
-            INSTANCE ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "coincide.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
+            INSTANCE ?: Room.databaseBuilder(
+                context.applicationContext,
+                AppDatabase::class.java,
+                "coincide.db"
+            )
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                //la consolidación reinicia las bases locales anteriores en cada dispositivo.
+                .fallbackToDestructiveMigration(dropAllTables = true)
+                .build()
+                .also { INSTANCE = it }
         }
     }
 }

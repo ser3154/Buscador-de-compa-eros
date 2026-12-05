@@ -1,6 +1,7 @@
 package servando.contreras.buscadordecompaerosdeactividades.model.data
 
 import androidx.room.withTransaction
+import servando.contreras.buscadordecompaerosdeactividades.data.local.AppDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
