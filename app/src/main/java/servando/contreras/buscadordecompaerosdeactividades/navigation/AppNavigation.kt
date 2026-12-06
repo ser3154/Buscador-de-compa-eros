@@ -68,9 +68,9 @@ fun AppNavigation(
         activityViewModel.setCurrentUser(currentUserId)
     }
 
-    var loginError by remember { mutableStateOf<String?>(null) }
-    var registerError by remember { mutableStateOf<String?>(null) }
-    var forgotError by remember { mutableStateOf<String?>(null) }
+    val loginError = authViewModel.loginError
+    val registerError = authViewModel.registerError
+    val forgotError = authViewModel.forgotPasswordError
     var unavailableSection by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun syncProfile() {
@@ -148,11 +148,9 @@ fun AppNavigation(
             composable(Routes.LOGIN) {
                 LoginScreen(
                     onLogin = { email, password ->
-                        loginError = null
                         authViewModel.login(
                             email, password,
-                            onSuccess = { enterApp() },
-                            onError = { loginError = it }
+                            onSuccess = { enterApp() }
                         )
                     },
                     loginError = loginError,
@@ -161,22 +159,21 @@ fun AppNavigation(
                         val activity = context as? FragmentActivity
                         when {
                             !biometricEnabled ->
-                                loginError = "La biometría está desactivada en Configuración."
+                                authViewModel.showLoginError("La biometría está desactivada en Configuración.")
                             activity == null || !canUseBiometrics(context) ->
-                                loginError = "Este dispositivo no tiene huella o rostro configurados."
+                                authViewModel.showLoginError("Este dispositivo no tiene huella o rostro configurados.")
                             else -> showBiometricPrompt(
                                 activity,
                                 onSuccess = {
                                     authViewModel.loginWithBiometric(
-                                        onSuccess = { enterApp() },
-                                        onError = { loginError = it }
+                                        onSuccess = { enterApp() }
                                     )
                                 },
-                                onError = { loginError = it }
+                                onError = authViewModel::showLoginError
                             )
                         }
                     },
-                    onRegister = { registerError = null; navController.navigate(Routes.REGISTER) }
+                    onRegister = { authViewModel.clearRegisterError(); navController.navigate(Routes.REGISTER) }
                 )
             }
 
@@ -185,14 +182,12 @@ fun AppNavigation(
                     onBack = { navController.popBackStack() },
                     registerError = registerError,
                     onRegister = { name, nickname, gender, email, birth, password, photo, biometric ->
-                        registerError = null
                         authViewModel.register(
                             name, nickname, gender, email, birth, password, photo,
                             onSuccess = {
                                 authViewModel.updateBiometric(biometric)
                                 enterApp()
-                            },
-                            onError = { registerError = it }
+                            }
                         )
                     }
                 )
@@ -203,11 +198,9 @@ fun AppNavigation(
                     onBack = { navController.popBackStack() },
                     error = forgotError,
                     onSend = { email, newPassword ->
-                        forgotError = null
                         authViewModel.resetPassword(
                             email, newPassword,
-                            onSuccess = { navController.popBackStack() },
-                            onError = { forgotError = it }
+                            onSuccess = { navController.popBackStack() }
                         )
                     }
                 )

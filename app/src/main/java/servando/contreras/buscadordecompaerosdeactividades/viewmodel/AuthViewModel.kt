@@ -21,19 +21,45 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     var biometricEnabled by mutableStateOf(authRepository.biometricEnabled)
         private set
 
+    var loginError by mutableStateOf<String?>(null)
+        private set
+
+    var registerError by mutableStateOf<String?>(null)
+        private set
+
+    var forgotPasswordError by mutableStateOf<String?>(null)
+        private set
+
+    fun showLoginError(message: String) {
+        loginError = message
+    }
+
+    fun clearLoginError() {
+        loginError = null
+    }
+
+    fun clearRegisterError() {
+        registerError = null
+    }
+
+    fun clearForgotPasswordError() {
+        forgotPasswordError = null
+    }
+
     fun updateBiometric(enabled: Boolean) {
         authRepository.setBiometricEnabled(enabled)
         biometricEnabled = enabled
     }
 
-    fun login(email: String, password: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
+    fun login(email: String, password: String, onSuccess: () -> Unit) {
+        loginError = null
         viewModelScope.launch {
             when (val result = authRepository.login(email, password)) {
                 is AuthResult.Success -> {
                     currentUser = result.value
                     onSuccess()
                 }
-                is AuthResult.Failure -> onError(result.message)
+                is AuthResult.Failure -> loginError = result.message
             }
         }
     }
@@ -41,8 +67,9 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     fun register(
         fullName: String, nickname: String, gender: String, email: String,
         birthDate: String, password: String, photoUri: String?,
-        onSuccess: () -> Unit, onError: (String) -> Unit
+        onSuccess: () -> Unit
     ) {
+        registerError = null
         viewModelScope.launch {
             val registration = AuthRegistration(
                 fullName = fullName,
@@ -58,33 +85,38 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                     currentUser = result.value
                     onSuccess()
                 }
-                is AuthResult.Failure -> onError(result.message)
+                is AuthResult.Failure -> registerError = result.message
             }
         }
     }
 
-    fun loginWithBiometric(onSuccess: () -> Unit, onError: (String) -> Unit) {
+    fun loginWithBiometric(onSuccess: () -> Unit) {
+        loginError = null
         viewModelScope.launch {
             when (val result = authRepository.loginWithBiometric()) {
                 is AuthResult.Success -> {
                     currentUser = result.value
                     onSuccess()
                 }
-                is AuthResult.Failure -> onError(result.message)
+                is AuthResult.Failure -> loginError = result.message
             }
         }
     }
 
-    fun resetPassword(email: String, newPassword: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
+    fun resetPassword(email: String, newPassword: String, onSuccess: () -> Unit) {
+        forgotPasswordError = null
         viewModelScope.launch {
             when (val result = authRepository.resetPassword(email, newPassword)) {
                 is AuthResult.Success -> onSuccess()
-                is AuthResult.Failure -> onError(result.message)
+                is AuthResult.Failure -> forgotPasswordError = result.message
             }
         }
     }
 
     fun logout() {
         currentUser = null
+        clearLoginError()
+        clearRegisterError()
+        clearForgotPasswordError()
     }
 }
