@@ -10,6 +10,7 @@ import servando.contreras.buscadordecompaerosdeactividades.data.local.AppDatabas
 import servando.contreras.buscadordecompaerosdeactividades.data.repository.RoomActivityRepository
 import servando.contreras.buscadordecompaerosdeactividades.domain.repository.ActivityRepository
 import servando.contreras.buscadordecompaerosdeactividades.domain.repository.AuthRepository
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.SessionRepository
 import servando.contreras.buscadordecompaerosdeactividades.data.repository.RoomAuthRepository
 import servando.contreras.buscadordecompaerosdeactividades.model.data.CoincideRepositorio
 
@@ -24,6 +25,7 @@ class CoincideApp : Application() {
         RoomAuthRepository(this, AppDatabase.get(this).userDao())
     }
     val repositorio: CoincideRepositorio by lazy { CoincideRepositorio(AppDatabase.get(this)) }
+    val sessionRepository: SessionRepository by lazy { repositorio }
 
     override fun onCreate() {
         super.onCreate()

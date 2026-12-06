@@ -42,7 +42,6 @@ import servando.contreras.buscadordecompaerosdeactividades.viewmodel.AuthViewMod
 import servando.contreras.buscadordecompaerosdeactividades.viewmodel.EstadisticasViewModel
 import servando.contreras.buscadordecompaerosdeactividades.viewmodel.NotificacionesViewModel
 import servando.contreras.buscadordecompaerosdeactividades.viewmodel.PerfilViewModel
-import servando.contreras.buscadordecompaerosdeactividades.viewmodel.SesionViewModel
 
 @Composable
 fun AppNavigation(
@@ -52,7 +51,6 @@ fun AppNavigation(
     val authViewModel: AuthViewModel = viewModel()
     val activityViewModel: ActivityViewModel = viewModel()
     val perfilViewModel: PerfilViewModel = viewModel()
-    val sesionViewModel: SesionViewModel = viewModel()
     val notificacionesViewModel: NotificacionesViewModel = viewModel()
 
     val activities by activityViewModel.activities.collectAsState()
@@ -73,31 +71,22 @@ fun AppNavigation(
     val forgotError = authViewModel.forgotPasswordError
     var unavailableSection by rememberSaveable { mutableStateOf<String?>(null) }
 
-    fun syncProfile() {
-        activityViewModel.setCurrentUser(authViewModel.currentUser?.id)
-        authViewModel.currentUser?.let { u ->
-            sesionViewModel.sincronizarCuenta(u.fullName, u.nickname, u.email, u.photoUri)
-        }
-    }
-
     fun enterApp() {
-        syncProfile()
         navController.navigate(Routes.EXPLORE) {
             popUpTo(Routes.LOGIN) { inclusive = true }
         }
     }
 
     fun logout() {
-        authViewModel.logout()
-        sesionViewModel.cerrarSesion()
-        activityViewModel.setCurrentUser(null)
-        navController.clearBackStack(Routes.CALENDAR)
-        navController.clearBackStack(Routes.PARTICIPATION_REQUESTS)
-        navController.clearBackStack(Routes.PROFILE)
-        navController.clearBackStack(Routes.NEW_ACTIVITY)
-        navController.clearBackStack(Routes.NOTIFICATIONS)
-        navController.navigate(Routes.LOGIN) {
-            popUpTo(navController.graph.id) { inclusive = true }
+        authViewModel.logout {
+            navController.clearBackStack(Routes.CALENDAR)
+            navController.clearBackStack(Routes.PARTICIPATION_REQUESTS)
+            navController.clearBackStack(Routes.PROFILE)
+            navController.clearBackStack(Routes.NEW_ACTIVITY)
+            navController.clearBackStack(Routes.NOTIFICATIONS)
+            navController.navigate(Routes.LOGIN) {
+                popUpTo(navController.graph.id) { inclusive = true }
+            }
         }
     }
 

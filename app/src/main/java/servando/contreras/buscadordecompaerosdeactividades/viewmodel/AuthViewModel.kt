@@ -11,9 +11,11 @@ import servando.contreras.buscadordecompaerosdeactividades.CoincideApp
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthRegistration
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthResult
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthUser
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.SessionRepository
 
 class AuthViewModel(app: Application) : AndroidViewModel(app) {
     private val authRepository = getApplication<CoincideApp>().authRepository
+    private val sessionRepository: SessionRepository = getApplication<CoincideApp>().sessionRepository
 
     var currentUser by mutableStateOf<AuthUser?>(null)
         private set
@@ -55,10 +57,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         loginError = null
         viewModelScope.launch {
             when (val result = authRepository.login(email, password)) {
-                is AuthResult.Success -> {
-                    currentUser = result.value
-                    onSuccess()
-                }
+                is AuthResult.Success -> completeAuthentication(result.value, onSuccess) { loginError = it }
                 is AuthResult.Failure -> loginError = result.message
             }
         }
@@ -81,10 +80,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 photoUri = photoUri
             )
             when (val result = authRepository.register(registration)) {
-                is AuthResult.Success -> {
-                    currentUser = result.value
-                    onSuccess()
-                }
+                is AuthResult.Success -> completeAuthentication(result.value, onSuccess) { registerError = it }
                 is AuthResult.Failure -> registerError = result.message
             }
         }
@@ -94,10 +90,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         loginError = null
         viewModelScope.launch {
             when (val result = authRepository.loginWithBiometric()) {
-                is AuthResult.Success -> {
-                    currentUser = result.value
-                    onSuccess()
-                }
+                is AuthResult.Success -> completeAuthentication(result.value, onSuccess) { loginError = it }
                 is AuthResult.Failure -> loginError = result.message
             }
         }
@@ -113,10 +106,32 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun logout() {
-        currentUser = null
-        clearLoginError()
-        clearRegisterError()
-        clearForgotPasswordError()
+    fun logout(onComplete: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                sessionRepository.closeSession()
+            } catch (_: Exception) {
+                // La sesión local de autenticación se limpia aunque falle la sincronización del perfil.
+            }
+            currentUser = null
+            clearLoginError()
+            clearRegisterError()
+            clearForgotPasswordError()
+            onComplete()
+        }
+    }
+
+    private suspend fun completeAuthentication(
+        user: AuthUser,
+        onSuccess: () -> Unit,
+        onSessionError: (String) -> Unit
+    ) {
+        try {
+            sessionRepository.synchronizeAccount(user)
+            currentUser = user
+            onSuccess()
+        } catch (_: Exception) {
+            onSessionError("No se pudo sincronizar tu perfil. Intenta de nuevo.")
+        }
     }
 }

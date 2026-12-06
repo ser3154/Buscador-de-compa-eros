@@ -20,11 +20,13 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import servando.contreras.buscadordecompaerosdeactividades.data.PastActivity
 import servando.contreras.buscadordecompaerosdeactividades.data.UserProfile
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthUser
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.SessionRepository
 import servando.contreras.buscadordecompaerosdeactividades.utilities.Contrasenas
 import servando.contreras.buscadordecompaerosdeactividades.utilities.Filtro
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class CoincideRepositorio(private val db: AppDatabase) {
+class CoincideRepositorio(private val db: AppDatabase) : SessionRepository {
 
     private val usuarioDao = db.usuarioDao()
     private val ajustesDao = db.ajustesDao()
@@ -91,6 +93,10 @@ class CoincideRepositorio(private val db: AppDatabase) {
         abrirSesion(id)
     }
 
+    override suspend fun synchronizeAccount(user: AuthUser) {
+        sincronizarCuenta(user.fullName, user.nickname, user.email, user.photoUri)
+    }
+
     private suspend fun darBienvenida(usuarioId: Long, nombreCompleto: String) {
         val nombre = nombreCompleto.trim().substringBefore(" ")
         notificacionDao.insertar(
@@ -116,6 +122,8 @@ class CoincideRepositorio(private val db: AppDatabase) {
     }
 
     suspend fun cerrarSesion() = actualizarAjustes { it.copy(usuarioActivoId = null) }
+
+    override suspend fun closeSession() = cerrarSesion()
 
     private suspend fun abrirSesion(id: Long) = actualizarAjustes { it.copy(usuarioActivoId = id) }
 
