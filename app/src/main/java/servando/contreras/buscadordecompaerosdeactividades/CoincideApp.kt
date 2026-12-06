@@ -12,7 +12,7 @@ import servando.contreras.buscadordecompaerosdeactividades.domain.repository.Act
 import servando.contreras.buscadordecompaerosdeactividades.domain.repository.AuthRepository
 import servando.contreras.buscadordecompaerosdeactividades.domain.repository.SessionRepository
 import servando.contreras.buscadordecompaerosdeactividades.data.repository.RoomAuthRepository
-import servando.contreras.buscadordecompaerosdeactividades.model.data.CoincideRepositorio
+import servando.contreras.buscadordecompaerosdeactividades.data.repository.CoincideRepositorio
 
 class CoincideApp : Application() {
 

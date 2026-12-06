@@ -1,4 +1,4 @@
-package servando.contreras.buscadordecompaerosdeactividades.model.data
+package servando.contreras.buscadordecompaerosdeactividades.data.local.entity
 
 import androidx.room.Entity
 import androidx.room.ForeignKey

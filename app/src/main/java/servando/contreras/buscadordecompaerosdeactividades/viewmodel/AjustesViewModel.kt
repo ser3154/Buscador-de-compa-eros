@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import servando.contreras.buscadordecompaerosdeactividades.CoincideApp
-import servando.contreras.buscadordecompaerosdeactividades.data.Ajustes
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.Ajustes
 
 class AjustesViewModel(application: Application) : AndroidViewModel(application) {
 

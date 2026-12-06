@@ -24,10 +24,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import servando.contreras.buscadordecompaerosdeactividades.R
-import servando.contreras.buscadordecompaerosdeactividades.componenets.CoincideTextField
-import servando.contreras.buscadordecompaerosdeactividades.componenets.OutlineButton
-import servando.contreras.buscadordecompaerosdeactividades.componenets.PrimaryButton
-import servando.contreras.buscadordecompaerosdeactividades.componenets.SoftButton
+import servando.contreras.buscadordecompaerosdeactividades.components.CoincideTextField
+import servando.contreras.buscadordecompaerosdeactividades.components.OutlineButton
+import servando.contreras.buscadordecompaerosdeactividades.components.PrimaryButton
+import servando.contreras.buscadordecompaerosdeactividades.components.SoftButton
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.CoincideBackground
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.CoincideBorder
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.CoincideDark

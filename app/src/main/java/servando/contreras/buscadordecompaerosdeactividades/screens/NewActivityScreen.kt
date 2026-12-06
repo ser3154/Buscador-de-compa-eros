@@ -23,8 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import servando.contreras.buscadordecompaerosdeactividades.componenets.*
-import servando.contreras.buscadordecompaerosdeactividades.data.CoincidePickerField
+import servando.contreras.buscadordecompaerosdeactividades.components.*
+import servando.contreras.buscadordecompaerosdeactividades.components.CoincidePickerField
 import servando.contreras.buscadordecompaerosdeactividades.data.SampleData
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.*
 import servando.contreras.buscadordecompaerosdeactividades.utilities.Filtro

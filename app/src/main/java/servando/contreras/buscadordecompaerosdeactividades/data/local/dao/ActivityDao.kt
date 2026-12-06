@@ -1,9 +1,14 @@
-package servando.contreras.buscadordecompaerosdeactividades.data.local
+package servando.contreras.buscadordecompaerosdeactividades.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.ActivityEntity
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.ActivityParticipation
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.ActivityWithParticipants
 
 @Dao
 interface ActivityDao {
@@ -13,15 +18,15 @@ interface ActivityDao {
     @Query("SELECT * FROM activities WHERE id = :id")
     fun observeById(id: Int): Flow<ActivityEntity?>
 
-    @androidx.room.Transaction
+    @Transaction
     @Query("SELECT * FROM activities WHERE id = :id")
     fun observeDetail(id: Int): Flow<ActivityWithParticipants?>
 
-    @androidx.room.Transaction
+    @Transaction
     @Query("SELECT * FROM activities WHERE id = :id")
     suspend fun getDetail(id: Int): ActivityWithParticipants?
 
-    @Insert(onConflict = androidx.room.OnConflictStrategy.IGNORE)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun join(participation: ActivityParticipation)
 
     @Query("DELETE FROM activity_participation WHERE activityId = :id AND userId = :userId")

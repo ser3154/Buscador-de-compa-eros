@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
 import servando.contreras.buscadordecompaerosdeactividades.CoincideApp
 import servando.contreras.buscadordecompaerosdeactividades.data.ActivityHistory
 import servando.contreras.buscadordecompaerosdeactividades.data.PastActivity
-import servando.contreras.buscadordecompaerosdeactividades.data.UserProfile
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.UserProfile
 import servando.contreras.buscadordecompaerosdeactividades.data.between
 
 class PerfilViewModel(application: Application) : AndroidViewModel(application) {

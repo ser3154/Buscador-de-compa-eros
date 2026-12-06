@@ -1,4 +1,4 @@
-package servando.contreras.buscadordecompaerosdeactividades.data.local
+package servando.contreras.buscadordecompaerosdeactividades.data.local.entity
 
 import androidx.room.Embedded
 import androidx.room.Entity

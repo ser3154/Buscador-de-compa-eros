@@ -1,12 +1,12 @@
-package servando.contreras.buscadordecompaerosdeactividades.model.data
+package servando.contreras.buscadordecompaerosdeactividades.data.local.entity
 
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import servando.contreras.buscadordecompaerosdeactividades.data.EstadoSolicitud
-import servando.contreras.buscadordecompaerosdeactividades.data.Notificacion
-import servando.contreras.buscadordecompaerosdeactividades.data.TipoNotificacion
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.EstadoSolicitud
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.Notificacion
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.TipoNotificacion
 import java.time.LocalDateTime
 
 @Entity(

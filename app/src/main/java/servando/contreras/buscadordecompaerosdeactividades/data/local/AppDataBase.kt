@@ -7,15 +7,21 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import servando.contreras.buscadordecompaerosdeactividades.model.data.ActividadDao
-import servando.contreras.buscadordecompaerosdeactividades.model.data.ActividadPasadaEntity
-import servando.contreras.buscadordecompaerosdeactividades.model.data.AjustesDao
-import servando.contreras.buscadordecompaerosdeactividades.model.data.AjustesEntity
-import servando.contreras.buscadordecompaerosdeactividades.model.data.Convertidores
-import servando.contreras.buscadordecompaerosdeactividades.model.data.NotificacionDao
-import servando.contreras.buscadordecompaerosdeactividades.model.data.NotificacionEntity
-import servando.contreras.buscadordecompaerosdeactividades.model.data.UsuarioDao
-import servando.contreras.buscadordecompaerosdeactividades.model.data.UsuarioEntity
+import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.ActividadDao
+import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.ActivityDao
+import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.AjustesDao
+import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.NotificacionDao
+import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.ParticipationRequestDao
+import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.UserDao
+import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.UsuarioDao
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.ActividadPasadaEntity
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.ActivityEntity
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.ActivityParticipation
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.AjustesEntity
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.NotificacionEntity
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.ParticipationRequestEntity
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.UserEntity
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.UsuarioEntity
 
 @Database(
     entities = [

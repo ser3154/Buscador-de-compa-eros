@@ -1,4 +1,4 @@
-package servando.contreras.buscadordecompaerosdeactividades.componenets
+package servando.contreras.buscadordecompaerosdeactividades.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

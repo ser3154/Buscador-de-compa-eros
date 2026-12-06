@@ -27,7 +27,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import servando.contreras.buscadordecompaerosdeactividades.R
-import servando.contreras.buscadordecompaerosdeactividades.componenets.PlanningColors
+import servando.contreras.buscadordecompaerosdeactividades.components.PlanningColors
 import servando.contreras.buscadordecompaerosdeactividades.data.ActivityHistory
 import servando.contreras.buscadordecompaerosdeactividades.data.MonthStat
 import servando.contreras.buscadordecompaerosdeactividades.data.PeriodStats

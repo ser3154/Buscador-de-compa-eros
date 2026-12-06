@@ -29,8 +29,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import servando.contreras.buscadordecompaerosdeactividades.componenets.*
-import servando.contreras.buscadordecompaerosdeactividades.data.UserProfile
+import servando.contreras.buscadordecompaerosdeactividades.components.*
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.UserProfile
 import servando.contreras.buscadordecompaerosdeactividades.data.initialsOf
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.BuscadorDeCompañerosDeActividadesTheme
 import servando.contreras.buscadordecompaerosdeactividades.utilities.Filtro

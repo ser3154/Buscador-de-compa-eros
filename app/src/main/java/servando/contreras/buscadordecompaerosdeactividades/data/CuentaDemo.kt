@@ -1,5 +1,6 @@
 package servando.contreras.buscadordecompaerosdeactividades.data
 
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.UserProfile
 import java.time.LocalDate
 
 data class NuevaCuenta(

@@ -1,4 +1,4 @@
-package servando.contreras.buscadordecompaerosdeactividades.data.local
+package servando.contreras.buscadordecompaerosdeactividades.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
@@ -6,6 +6,9 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.ActivityEntity
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.ParticipationRequestEntity
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.parseConfirmedParticipants
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationStatus
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.RequestFeedback
 
@@ -121,11 +124,17 @@ interface ParticipationRequestDao {
         val activity = findActivityById(activityId)
             ?: return RequestFeedback("La actividad ya no está disponible.", isError = true)
         if (activity.creatorId == requesterId) {
-            return RequestFeedback("No puedes solicitar participación en una actividad que tú organizas.", isError = true)
+            return RequestFeedback(
+                "No puedes solicitar participación en una actividad que tú organizas.",
+                isError = true
+            )
         }
         val nowMillis = System.currentTimeMillis()
         if (activity.dateTimeMillis <= nowMillis) {
-            return RequestFeedback("Solo puedes solicitar participación en actividades futuras.", isError = true)
+            return RequestFeedback(
+                "Solo puedes solicitar participación en actividades futuras.",
+                isError = true
+            )
         }
         val rowId = insertIgnore(
             ParticipationRequestEntity(
@@ -153,11 +162,17 @@ interface ParticipationRequestDao {
         val activity = findActivityById(request.activityId)
             ?: return RequestFeedback("La actividad ya no está disponible.", isError = true)
         if (activity.creatorId != organizerId) {
-            return RequestFeedback("Solo quien organiza la actividad puede cambiar sus solicitudes.", isError = true)
+            return RequestFeedback(
+                "Solo quien organiza la actividad puede cambiar sus solicitudes.",
+                isError = true
+            )
         }
         val currentStatus = ParticipationStatus.fromStored(request.status)
         if ((newStatus == ParticipationStatus.PENDING) == (currentStatus == ParticipationStatus.PENDING)) {
-            return RequestFeedback("La solicitud ya está en estado ${currentStatus.label}.", isError = true)
+            return RequestFeedback(
+                "La solicitud ya está en estado ${currentStatus.label}.",
+                isError = true
+            )
         }
 
         val confirmed = parseConfirmedParticipants(activity.confirmed).toMutableList()
@@ -169,7 +184,10 @@ interface ParticipationRequestDao {
         }
 
         if (updateStatusIfMatches(requestId, currentStatus.name, newStatus.name) != 1) {
-            return RequestFeedback("La solicitud cambió antes de guardar. Se muestra el estado real.", isError = true)
+            return RequestFeedback(
+                "La solicitud cambió antes de guardar. Se muestra el estado real.",
+                isError = true
+            )
         }
 
         val requesterName = findUserName(request.requesterId)?.trim()?.takeIf { it.isNotBlank() }

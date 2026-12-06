@@ -1,9 +1,9 @@
 package servando.contreras.buscadordecompaerosdeactividades.data.repository
 
 import android.content.Context
-import servando.contreras.buscadordecompaerosdeactividades.data.local.PasswordHasher
-import servando.contreras.buscadordecompaerosdeactividades.data.local.UserDao
-import servando.contreras.buscadordecompaerosdeactividades.data.local.UserEntity
+import servando.contreras.buscadordecompaerosdeactividades.utilities.PasswordHasher
+import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.UserDao
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.UserEntity
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthRegistration
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthResult
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthUser

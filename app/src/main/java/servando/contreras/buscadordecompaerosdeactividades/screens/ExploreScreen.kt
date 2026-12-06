@@ -25,7 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import servando.contreras.buscadordecompaerosdeactividades.R
-import servando.contreras.buscadordecompaerosdeactividades.componenets.CategoryChip
+import servando.contreras.buscadordecompaerosdeactividades.components.CategoryChip
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ActivityItem
 import servando.contreras.buscadordecompaerosdeactividades.data.SampleData
 import servando.contreras.buscadordecompaerosdeactividades.data.initialsOf

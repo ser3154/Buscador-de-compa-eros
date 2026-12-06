@@ -1,4 +1,4 @@
-package servando.contreras.buscadordecompaerosdeactividades.model.data
+package servando.contreras.buscadordecompaerosdeactividades.data.local
 
 import androidx.room.TypeConverter
 import java.time.LocalDate

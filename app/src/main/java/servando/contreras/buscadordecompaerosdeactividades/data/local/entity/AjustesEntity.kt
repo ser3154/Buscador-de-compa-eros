@@ -1,8 +1,8 @@
-package servando.contreras.buscadordecompaerosdeactividades.model.data
+package servando.contreras.buscadordecompaerosdeactividades.data.local.entity
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import servando.contreras.buscadordecompaerosdeactividades.data.Ajustes
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.Ajustes
 
 @Entity(tableName = "ajustes")
 data class AjustesEntity(

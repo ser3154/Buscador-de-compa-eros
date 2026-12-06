@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import servando.contreras.buscadordecompaerosdeactividades.CoincideApp
-import servando.contreras.buscadordecompaerosdeactividades.data.Notificacion
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.Notificacion
 
 class NotificacionesViewModel(application: Application) : AndroidViewModel(application) {
 

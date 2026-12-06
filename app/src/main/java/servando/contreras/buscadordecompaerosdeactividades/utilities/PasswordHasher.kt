@@ -1,4 +1,4 @@
-package servando.contreras.buscadordecompaerosdeactividades.data.local
+package servando.contreras.buscadordecompaerosdeactividades.utilities
 
 import java.security.MessageDigest
 

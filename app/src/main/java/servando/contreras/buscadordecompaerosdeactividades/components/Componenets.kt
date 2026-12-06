@@ -1,4 +1,4 @@
-package servando.contreras.buscadordecompaerosdeactividades.componenets
+package servando.contreras.buscadordecompaerosdeactividades.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -193,6 +193,39 @@ fun CoincideTextArea(
         if (helper != null) {
             Spacer(Modifier.height(4.dp))
             Text(helper, fontSize = 14.sp, color = if (isError) MaterialTheme.colorScheme.error else CoincideHint)
+        }
+    }
+}
+
+@Composable
+fun CoincidePickerField(
+    label: String,
+    value: String,
+    placeholder: String,
+    onClick: () -> Unit,
+    helper: String? = null
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Column(Modifier.fillMaxWidth()) {
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = CoincideDark)
+        Spacer(Modifier.height(6.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, CoincideBorder, shape)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            if (value.isEmpty()) Text(placeholder, fontSize = 13.sp, color = CoincideHint)
+            else Text(value, fontSize = 13.sp, color = CoincideDark)
+        }
+        if (helper != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(helper, fontSize = 11.sp, color = CoincideHint)
         }
     }
 }

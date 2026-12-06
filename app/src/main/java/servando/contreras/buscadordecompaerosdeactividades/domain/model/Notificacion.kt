@@ -1,4 +1,4 @@
-package servando.contreras.buscadordecompaerosdeactividades.data
+package servando.contreras.buscadordecompaerosdeactividades.domain.model
 
 import java.time.LocalDateTime
 

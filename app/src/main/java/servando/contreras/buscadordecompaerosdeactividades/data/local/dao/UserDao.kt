@@ -1,9 +1,10 @@
-package servando.contreras.buscadordecompaerosdeactividades.data.local
+package servando.contreras.buscadordecompaerosdeactividades.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.UserEntity
 
 @Dao
 interface UserDao {

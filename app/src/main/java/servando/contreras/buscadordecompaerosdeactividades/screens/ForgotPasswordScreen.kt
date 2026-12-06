@@ -13,10 +13,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import servando.contreras.buscadordecompaerosdeactividades.componenets.BackButton
-import servando.contreras.buscadordecompaerosdeactividades.componenets.CoincideTextField
-import servando.contreras.buscadordecompaerosdeactividades.componenets.OutlineButton
-import servando.contreras.buscadordecompaerosdeactividades.componenets.PrimaryButton
+import servando.contreras.buscadordecompaerosdeactividades.components.BackButton
+import servando.contreras.buscadordecompaerosdeactividades.components.CoincideTextField
+import servando.contreras.buscadordecompaerosdeactividades.components.OutlineButton
+import servando.contreras.buscadordecompaerosdeactividades.components.PrimaryButton
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.CoincideBackground
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.CoincideDark
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.CoincideHint

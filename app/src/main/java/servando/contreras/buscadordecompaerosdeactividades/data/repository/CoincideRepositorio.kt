@@ -1,7 +1,6 @@
-package servando.contreras.buscadordecompaerosdeactividades.model.data
+package servando.contreras.buscadordecompaerosdeactividades.data.repository
 
 import androidx.room.withTransaction
-import servando.contreras.buscadordecompaerosdeactividades.data.local.AppDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -10,20 +9,27 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import servando.contreras.buscadordecompaerosdeactividades.data.ActivityHistory
-import servando.contreras.buscadordecompaerosdeactividades.data.Ajustes
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.Ajustes
 import servando.contreras.buscadordecompaerosdeactividades.data.CuentaDemo
-import servando.contreras.buscadordecompaerosdeactividades.data.EstadoSolicitud
-import servando.contreras.buscadordecompaerosdeactividades.data.Notificacion
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.EstadoSolicitud
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.Notificacion
 import servando.contreras.buscadordecompaerosdeactividades.data.NuevaCuenta
-import servando.contreras.buscadordecompaerosdeactividades.data.TipoNotificacion
-import java.time.LocalDate
-import java.time.LocalDateTime
 import servando.contreras.buscadordecompaerosdeactividades.data.PastActivity
-import servando.contreras.buscadordecompaerosdeactividades.data.UserProfile
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.TipoNotificacion
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.UserProfile
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.AjustesEntity
+import servando.contreras.buscadordecompaerosdeactividades.data.local.AppDatabase
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.NotificacionEntity
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.UsuarioEntity
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.aDominio
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.aEntidad
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.conPerfil
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthUser
 import servando.contreras.buscadordecompaerosdeactividades.domain.repository.SessionRepository
 import servando.contreras.buscadordecompaerosdeactividades.utilities.Contrasenas
 import servando.contreras.buscadordecompaerosdeactividades.utilities.Filtro
+import java.time.LocalDate
+import java.time.LocalDateTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CoincideRepositorio(private val db: AppDatabase) : SessionRepository {
@@ -221,24 +227,36 @@ class CoincideRepositorio(private val db: AppDatabase) : SessionRepository {
             tipo: TipoNotificacion, titulo: String, mensaje: String, hace: LocalDateTime,
             persona: String? = null, leida: Boolean = false
         ) = NotificacionEntity(
-            usuarioId = usuarioId, tipo = tipo, titulo = titulo, mensaje = mensaje, fechaHora = hace,
-            leida = leida, persona = persona,
+            usuarioId = usuarioId,
+            tipo = tipo,
+            titulo = titulo,
+            mensaje = mensaje,
+            fechaHora = hace,
+            leida = leida,
+            persona = persona,
             estado = if (tipo == TipoNotificacion.AMISTAD) EstadoSolicitud.PENDIENTE else null
         )
         return listOf(
-            nueva(TipoNotificacion.AMISTAD, "Carla Núñez te envió una solicitud de amistad",
+            nueva(
+                TipoNotificacion.AMISTAD, "Carla Núñez te envió una solicitud de amistad",
                 "Coincidieron en «Dibuja, charla, repite».", ahora.minusMinutes(10), "Carla Núñez"),
-            nueva(TipoNotificacion.PARTICIPACION, "Elena Torres quiere unirse a tu plan",
+            nueva(
+                TipoNotificacion.PARTICIPACION, "Elena Torres quiere unirse a tu plan",
                 planRetiro, ahora.minusMinutes(15), "Elena Torres"),
-            nueva(TipoNotificacion.PARTICIPACION, "Diego Pérez quiere unirse a tu plan",
+            nueva(
+                TipoNotificacion.PARTICIPACION, "Diego Pérez quiere unirse a tu plan",
                 planRetiro, ahora.minusHours(1), "Diego Pérez"),
-            nueva(TipoNotificacion.AMISTAD, "Pablo Torres te envió una solicitud de amistad",
+            nueva(
+                TipoNotificacion.AMISTAD, "Pablo Torres te envió una solicitud de amistad",
                 "Coincidieron en «Club de lectura».", ahora.minusHours(2), "Pablo Torres"),
-            nueva(TipoNotificacion.RECORDATORIO, "Tu próximo plan: Café, apuntes y foco",
+            nueva(
+                TipoNotificacion.RECORDATORIO, "Tu próximo plan: Café, apuntes y foco",
                 "Sáb. 17 oct. · 16:30 · Café La Bicicleta, Malasaña", ahora.minusHours(3)),
-            nueva(TipoNotificacion.AMISTAD, "Laura Gil te envió una solicitud de amistad",
+            nueva(
+                TipoNotificacion.AMISTAD, "Laura Gil te envió una solicitud de amistad",
                 "Coincidieron en «Intercambio de idiomas».", ahora.minusDays(1), "Laura Gil"),
-            nueva(TipoNotificacion.ESTADISTICAS, "Tu resumen de actividad está listo",
+            nueva(
+                TipoNotificacion.ESTADISTICAS, "Tu resumen de actividad está listo",
                 "Septiembre fue tu mes más activo, con 7 planes.", ahora.minusDays(2), leida = true)
         )
     }

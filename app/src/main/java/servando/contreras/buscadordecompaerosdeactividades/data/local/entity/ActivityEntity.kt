@@ -1,5 +1,6 @@
-package servando.contreras.buscadordecompaerosdeactividades.data.local
+package servando.contreras.buscadordecompaerosdeactividades.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ActivityItem
@@ -23,7 +24,7 @@ data class ActivityEntity(
     val confirmed: String = "",
     val participation: String = ParticipationState.VISITOR.name,
     val creatorId: Int? = null,
-    @androidx.room.ColumnInfo(defaultValue = "0") val requiresApproval: Boolean = false
+    @ColumnInfo(defaultValue = "0") val requiresApproval: Boolean = false
 )
 
 private val dateFormatter = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.forLanguageTag("es-ES"))

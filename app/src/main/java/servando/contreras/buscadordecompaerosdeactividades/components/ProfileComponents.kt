@@ -1,4 +1,4 @@
-package servando.contreras.buscadordecompaerosdeactividades.componenets
+package servando.contreras.buscadordecompaerosdeactividades.components
 
 import android.content.Context
 import android.content.Intent

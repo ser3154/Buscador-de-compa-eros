@@ -1,4 +1,6 @@
-package servando.contreras.buscadordecompaerosdeactividades.data
+package servando.contreras.buscadordecompaerosdeactividades.domain.model
+
+import servando.contreras.buscadordecompaerosdeactividades.data.initialsOf
 
 data class UserProfile(
     val fullName: String,
