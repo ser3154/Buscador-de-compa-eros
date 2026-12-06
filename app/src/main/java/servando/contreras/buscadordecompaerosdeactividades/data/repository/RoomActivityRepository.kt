@@ -1,4 +1,4 @@
-package servando.contreras.buscadordecompaerosdeactividades.domain.repository
+package servando.contreras.buscadordecompaerosdeactividades.data.repository
 
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
@@ -20,6 +20,7 @@ import servando.contreras.buscadordecompaerosdeactividades.domain.model.Calendar
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationRequest
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationStatus
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.RequestFeedback
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.ActivityRepository
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
