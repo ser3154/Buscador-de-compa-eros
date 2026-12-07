@@ -23,17 +23,5 @@ data class UserProfile(
         val INTERESES_DISPONIBLES = listOf(
             "Deporte", "Estudio", "Hobby", "Social", "Comida", "Cine", "Música", "Café", "Arte", "Viajes"
         )
-
-        val Sample = UserProfile(
-            fullName = "Lucía Martín",
-            username = "lucia.en.movimiento",
-            email = "lucia.martin@correo.com",
-            city = "Madrid, España",
-            bio = "Corredora de domingo, fan de los juegos de mesa y siempre con un libro a mano. " +
-                "Me apunto a planes tranquilos y buena conversación.",
-            interests = listOf("Deporte", "Estudio", "Hobby", "Social"),
-            friends = 24,
-            pendingFriendRequests = 3
-        )
     }
 }

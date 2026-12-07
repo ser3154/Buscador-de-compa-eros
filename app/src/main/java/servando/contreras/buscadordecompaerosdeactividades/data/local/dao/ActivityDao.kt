@@ -15,6 +15,12 @@ interface ActivityDao {
     @Query("SELECT * FROM activities ORDER BY dateTimeMillis ASC")
     fun observeAll(): Flow<List<ActivityEntity>>
 
+    @Query("SELECT * FROM activities WHERE isPublic = 1 ORDER BY dateTimeMillis ASC")
+    fun observePublic(): Flow<List<ActivityEntity>>
+
+    @Query("SELECT * FROM activities WHERE isPublic = 1 OR creatorId = :userId ORDER BY dateTimeMillis ASC")
+    fun observeVisibleTo(userId: Int): Flow<List<ActivityEntity>>
+
     @Query("SELECT * FROM activities WHERE id = :id")
     fun observeById(id: Int): Flow<ActivityEntity?>
 

@@ -9,10 +9,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import servando.contreras.buscadordecompaerosdeactividades.CoincideApp
-import servando.contreras.buscadordecompaerosdeactividades.data.ActivityHistory
 import servando.contreras.buscadordecompaerosdeactividades.data.PastActivity
-import servando.contreras.buscadordecompaerosdeactividades.domain.model.UserProfile
 import servando.contreras.buscadordecompaerosdeactividades.data.between
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.UserProfile
+import java.time.LocalDate
 
 class PerfilViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -22,15 +22,13 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val historialReciente: StateFlow<List<PastActivity>> = repositorio.historial
-        .map { it.between(hace3Meses, hoy) }
+        .map { actividades ->
+            val hoy = LocalDate.now()
+            actividades.between(hoy.minusMonths(3).plusDays(1), hoy)
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun guardarPerfil(perfil: UserProfile, alTerminar: (String?) -> Unit) {
         viewModelScope.launch { alTerminar(repositorio.guardarPerfil(perfil)) }
-    }
-
-    private companion object {
-        val hoy = ActivityHistory.today
-        val hace3Meses = hoy.minusMonths(3).plusDays(1)
     }
 }

@@ -28,8 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import servando.contreras.buscadordecompaerosdeactividades.R
 import servando.contreras.buscadordecompaerosdeactividades.components.PlanningColors
-import servando.contreras.buscadordecompaerosdeactividades.data.ActivityHistory
 import servando.contreras.buscadordecompaerosdeactividades.data.MonthStat
+import servando.contreras.buscadordecompaerosdeactividades.data.PastActivity
 import servando.contreras.buscadordecompaerosdeactividades.data.PeriodStats
 import servando.contreras.buscadordecompaerosdeactividades.data.initialsOf
 import servando.contreras.buscadordecompaerosdeactividades.data.statsFor
@@ -141,7 +141,7 @@ fun StatisticsScreen(
 
     if (showPicker) {
         PeriodPickerDialog(
-            start = start, end = end, today = ActivityHistory.today,
+            start = start, end = end, today = LocalDate.now(),
             onDismiss = { showPicker = false },
             onConfirm = { from, to ->
                 onCustomRange(from, to)
@@ -473,12 +473,15 @@ private fun PeriodPickerDialog(
     }
 }
 
+
 @Preview(showBackground = true, widthDp = 402, heightDp = 1600)
 @Composable
 private fun StatisticsScreenPreview() {
-    val today = ActivityHistory.today
+    val today = LocalDate.now()
     val start = today.minusMonths(3).plusDays(1)
-    val state = EstadisticasUiState(PeriodoEstadisticas.TRES_MESES, start, today, ActivityHistory.items.statsFor(start, today))
+    val state = EstadisticasUiState(
+        PeriodoEstadisticas.TRES_MESES, start, today, emptyList<PastActivity>().statsFor(start, today)
+    )
     BuscadorDeCompañerosDeActividadesTheme(darkTheme = false) {
         StatisticsScreen(state, onPeriodChange = {}, onCustomRange = { _, _ -> }, onBack = {})
     }

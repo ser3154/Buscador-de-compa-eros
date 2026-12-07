@@ -44,10 +44,10 @@ fun ProfileAvatar(initials: String, photo: ImageBitmap?, size: Dp, modifier: Mod
 }
 
 @Composable
-fun rememberProfilePhoto(uri: String?): ImageBitmap? {
+fun rememberProfilePhoto(uri: String?, targetPx: Int = 320): ImageBitmap? {
     val context = LocalContext.current
-    val photo by produceState<ImageBitmap?>(initialValue = null, uri) {
-        value = if (uri.isNullOrEmpty()) null else withContext(Dispatchers.IO) { decodePhoto(context, Uri.parse(uri)) }
+    val photo by produceState<ImageBitmap?>(initialValue = null, uri, targetPx) {
+        value = if (uri.isNullOrEmpty()) null else withContext(Dispatchers.IO) { decodePhoto(context, Uri.parse(uri), targetPx) }
     }
     return photo
 }

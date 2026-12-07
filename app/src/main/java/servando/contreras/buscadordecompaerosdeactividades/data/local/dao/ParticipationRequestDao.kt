@@ -12,6 +12,15 @@ import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.par
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationStatus
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.RequestFeedback
 
+data class PastActivityRow(
+    val title: String,
+    val category: String,
+    val dateTimeMillis: Long,
+    val confirmed: String,
+    val userName: String,
+    val isOrganizer: Boolean
+)
+
 data class CalendarActivityRow(
     val activityId: Int,
     val title: String,
@@ -60,6 +69,21 @@ interface ParticipationRequestDao {
 
     @Query(
         """
+    SELECT a.title, a.category, a.dateTimeMillis, a.confirmed, u.fullName AS userName,
+           CASE WHEN a.creatorId = u.id THEN 1 ELSE 0 END AS isOrganizer
+    FROM activities a
+    INNER JOIN users u ON u.email = :email
+    WHERE a.dateTimeMillis <= CAST(strftime('%s', 'now') AS INTEGER) * 1000
+      AND (a.creatorId = u.id
+           OR a.id IN (SELECT activityId FROM participation_requests
+                       WHERE requesterId = u.id AND status = 'ACCEPTED'))
+    ORDER BY a.dateTimeMillis DESC
+    """
+    )
+    fun observePastActivities(email: String): Flow<List<PastActivityRow>>
+
+    @Query(
+        """
         SELECT id AS activityId, title, dateTimeMillis, place, distance,
                CASE WHEN creatorId = :userId THEN 1 ELSE 0 END AS isOrganizer
         FROM activities
@@ -85,6 +109,7 @@ interface ParticipationRequestDao {
                organizerName, maxParticipants, confirmed
         FROM activities
         WHERE (creatorId IS NULL OR creatorId != :userId)
+          AND isPublic = 1
           AND dateTimeMillis > :nowMillis
           AND id NOT IN (SELECT activityId FROM participation_requests WHERE requesterId = :userId)
         ORDER BY dateTimeMillis

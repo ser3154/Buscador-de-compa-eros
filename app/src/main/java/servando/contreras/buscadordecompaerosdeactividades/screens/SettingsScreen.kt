@@ -215,6 +215,9 @@ fun SettingsScreen(
 @Composable
 private fun SettingsScreenPreview() {
     BuscadorDeCompañerosDeActividadesTheme(darkTheme = false) {
-        SettingsScreen(UserProfile.Sample, false, true, {}, {}, { _, _ -> }, {}, {}, {})
+        SettingsScreen(
+            UserProfile("Mario Pérez", "mario.perez", "mario@correo.com", "", ""),
+            false, true, {}, {}, { _, _ -> }, {}, {}, {}
+        )
     }
 }

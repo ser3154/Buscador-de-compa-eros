@@ -12,8 +12,8 @@ fun createCameraUri(context: Context): Uri {
     return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
 }
 
-fun copyToInternalStorage(context: Context, source: Uri): String? = runCatching {
-    val dir = File(context.filesDir, "profile_photos").apply { mkdirs() }
+fun copyToInternalStorage(context: Context, source: Uri, folder: String = "profile_photos"): String? = runCatching {
+    val dir = File(context.filesDir, folder).apply { mkdirs() }
     val file = File(dir, "${UUID.randomUUID()}.jpg")
     context.contentResolver.openInputStream(source)?.use { input ->
         file.outputStream().use { output -> input.copyTo(output) }

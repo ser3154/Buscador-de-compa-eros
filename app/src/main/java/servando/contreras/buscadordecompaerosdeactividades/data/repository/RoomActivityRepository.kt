@@ -12,11 +12,11 @@ import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.Availa
 import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.CalendarActivityRow
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.ParticipationRequestEntity
 import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.RequestRow
-import servando.contreras.buscadordecompaerosdeactividades.data.local.SeedData
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.parseConfirmedParticipants
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.toItem
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.AvailableActivity
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.CalendarActivity
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.NewActivityData
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationRequest
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationStatus
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.RequestFeedback
@@ -39,8 +39,9 @@ class RoomActivityRepository(private val database: AppDatabase) : ActivityReposi
     private val activityDao = database.activityDao()
     private val requestDao = database.participationRequestDao()
 
-    override val activities: Flow<List<ActivityItem>> =
-        activityDao.observeAll().map { rows -> rows.map { it.toItem() } }
+    override fun activities(userId: Int?): Flow<List<ActivityItem>> =
+        (if (userId == null) activityDao.observePublic() else activityDao.observeVisibleTo(userId))
+            .map { rows -> rows.map { it.toItem() } }
 
     override fun calendarActivities(userId: Int): Flow<List<CalendarActivity>> =
         requestDao.observeCalendarActivities(userId).map { rows -> rows.map { it.toDomain() } }
@@ -69,9 +70,6 @@ class RoomActivityRepository(private val database: AppDatabase) : ActivityReposi
             )
         }
 
-    override suspend fun seedActivitiesIfEmpty() {
-        if (activityDao.count() == 0) activityDao.insertAll(SeedData.activities)
-    }
 
     override suspend fun join(activityId: Int, userId: Int, userName: String) {
         database.withTransaction {
@@ -121,27 +119,24 @@ class RoomActivityRepository(private val database: AppDatabase) : ActivityReposi
         activityDao.delete(activityId, userId)
     }
 
-    override suspend fun create(
-        title: String,
-        category: String,
-        description: String,
-        dateTime: LocalDateTime,
-        place: String,
-        organizer: String,
-        creatorId: Int?
-    ) {
-        val dateTimeMillis = dateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    override suspend fun create(data: NewActivityData, organizer: String, creatorId: Int?) {
+        val dateTimeMillis = data.dateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         activityDao.insert(
             ActivityEntity(
-                title = title,
-                category = category,
-                description = description,
+                title = data.title,
+                category = data.category,
+                description = data.description,
                 dateTimeMillis = dateTimeMillis,
-                place = place,
+                place = data.place,
                 organizerName = organizer,
+                maxParticipants = data.maxParticipants,
                 confirmed = organizer,
                 participation = ParticipationState.CREATOR.name,
-                creatorId = creatorId
+                creatorId = creatorId,
+                requiresApproval = data.requiresApproval,
+                isPublic = data.isPublic,
+                priceRange = data.priceRange,
+                imageUri = data.imageUri
             )
         )
     }

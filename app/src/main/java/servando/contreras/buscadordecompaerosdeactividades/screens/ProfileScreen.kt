@@ -47,13 +47,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import servando.contreras.buscadordecompaerosdeactividades.R
 import servando.contreras.buscadordecompaerosdeactividades.components.*
-import servando.contreras.buscadordecompaerosdeactividades.data.ActivityHistory
 import servando.contreras.buscadordecompaerosdeactividades.data.PastActivity
-import servando.contreras.buscadordecompaerosdeactividades.data.SampleData
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.UserProfile
-import servando.contreras.buscadordecompaerosdeactividades.data.between
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.BuscadorDeCompañerosDeActividadesTheme
-
+import androidx.compose.foundation.clickable
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.CalendarActivity
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 private enum class ProfileTab(val label: String) { HISTORY("Historial"), UPCOMING("Próximas") }
 
 private val shortMonths = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
@@ -70,7 +70,9 @@ fun ProfileScreen(
     onCalendar: () -> Unit,
     onNewActivity: () -> Unit,
     onLogout: () -> Unit,
-    onUnavailable: (String) -> Unit
+    onUnavailable: (String) -> Unit,
+    upcoming: List<CalendarActivity> = emptyList(),
+    onOpenActivity: (Int) -> Unit = {}
 ) {
     val context = LocalContext.current
     val photo = rememberProfilePhoto(profile.photoUri)
@@ -137,8 +139,7 @@ fun ProfileScreen(
 
             when (tab) {
                 ProfileTab.HISTORY -> HistoryCard(history) { openedActivity = it }
-                ProfileTab.UPCOMING -> UpcomingTab(onCalendar)
-            }
+                ProfileTab.UPCOMING -> UpcomingTab(upcoming, onCalendar, onOpenActivity)            }
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -390,8 +391,11 @@ private fun HistoryTile(activity: PastActivity, modifier: Modifier, onClick: () 
 }
 
 @Composable
-private fun UpcomingTab(onCalendar: () -> Unit) {
-    val plan = SampleData.activities.firstOrNull { it.id == 2 } ?: SampleData.activities.first()
+private fun UpcomingTab(
+    upcoming: List<CalendarActivity>,
+    onCalendar: () -> Unit,
+    onOpenActivity: (Int) -> Unit
+) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Próximas actividades", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
@@ -399,71 +403,40 @@ private fun UpcomingTab(onCalendar: () -> Unit) {
                 Text("Ver calendario", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = PlanningColors.teal)
             }
         }
-        ActivityPost(
-            category = plan.category, date = "${plan.date} · ${plan.time}", title = plan.title, place = plan.place,
-            organizer = "Andrea López", participants = "3 de 6 participantes", price = "$60–$120 MXN"
-        )
+        if (upcoming.isEmpty()) {
+            Text(
+                "Aún no tienes actividades próximas. Explora planes o crea el tuyo.",
+                fontSize = 15.sp, color = PlanningColors.muted
+            )
+        } else {
+            upcoming.take(5).forEach { plan -> UpcomingCard(plan) { onOpenActivity(plan.activityId) } }
+        }
     }
 }
 
+private val upcomingDateFormat = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.forLanguageTag("es-MX"))
+
 @Composable
-private fun ActivityPost(
-    category: String, date: String, title: String, place: String,
-    organizer: String, participants: String, price: String
-) {
-    val context = LocalContext.current
-    var liked by rememberSaveable { mutableStateOf(false) }
-    var requested by rememberSaveable { mutableStateOf(false) }
+private fun UpcomingCard(plan: CalendarActivity, onClick: () -> Unit) {
     val shape = RoundedCornerShape(20.dp)
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surface).border(1.dp, PlanningColors.border, shape)
+        Modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, PlanningColors.border, shape).clickable(onClick = onClick).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ProfileAvatar("AL", null, 40.dp)
-            Column(Modifier.weight(1f)) {
-                Text("$organizer organiza", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = PlanningColors.ink)
-                Text(participants, fontSize = 14.sp, color = PlanningColors.muted)
-            }
-            PlanningBadge(category)
-        }
-        Image(
-            painterResource(R.drawable.profile_cafe_apuntes),
-            contentDescription = "Tres personas estudian con café y portátiles en una cafetería",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-        )
-        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { liked = !liked }) {
-                Icon(
-                    if (liked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                    if (liked) "Quitar me interesa" else "Me interesa",
-                    tint = if (liked) Color(0xFFE5484D) else PlanningColors.ink
-                )
-            }
-            IconButton(onClick = { shareText(context, "$title · $date · $place", "Compartir actividad") }) {
-                Icon(Icons.Outlined.Share, "Compartir actividad", tint = PlanningColors.ink)
-            }
-            Spacer(Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "${if (liked) 13 else 12} me interesa", Modifier.padding(end = 14.dp),
-                fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = PlanningColors.ink
+                plan.title, Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                color = PlanningColors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis
             )
+            PlanningBadge(if (plan.isOrganizer) "Organizas" else "Participas")
         }
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(date, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = PlanningColors.teal)
-            Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
-            Text(place, fontSize = 15.sp, color = PlanningColors.muted)
-            Text(price, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = PlanningColors.teal)
-            Spacer(Modifier.height(4.dp))
-            if (requested) {
-                Text("Solicitud enviada. ${organizer.substringBefore(" ")} te avisará.", fontSize = 15.sp, color = PlanningColors.teal)
-                PlanningAction("Cancelar solicitud", { requested = false }, outlined = true)
-            } else {
-                PlanningAction("Solicitar unirme", { requested = true }, primary = true)
-            }
-        }
+        Text("${plan.date.format(upcomingDateFormat)} · ${plan.time}", fontSize = 14.sp, color = PlanningColors.muted)
+        Text(plan.place, fontSize = 14.sp, color = PlanningColors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
+
+
 
 @Composable
 private fun PublicProfileDialog(profile: UserProfile, photo: ImageBitmap?, onDismiss: () -> Unit) {
@@ -494,15 +467,6 @@ private fun PublicProfileDialog(profile: UserProfile, photo: ImageBitmap?, onDis
     )
 }
 
-@Preview(showBackground = true, widthDp = 412, heightDp = 1300)
-@Composable
-private fun ProfileScreenPreview() {
-    BuscadorDeCompañerosDeActividadesTheme(darkTheme = false) {
-        val today = ActivityHistory.today
-        val history = ActivityHistory.items.between(today.minusMonths(3).plusDays(1), today).sortedByDescending { it.date }
-        ProfileScreen(UserProfile.Sample, history, {}, {}, {}, {}, {}, {}, {})
-    }
-}
 
 @Preview(showBackground = true, widthDp = 412, heightDp = 1100, name = "Cuenta nueva")
 @Composable

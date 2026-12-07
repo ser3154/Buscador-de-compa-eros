@@ -20,6 +20,7 @@ import servando.contreras.buscadordecompaerosdeactividades.CoincideApp
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ActivityItem
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.AvailableActivity
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.CalendarActivity
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.NewActivityData
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationRequest
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationStatus
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.RequestFeedback
@@ -39,7 +40,8 @@ class ActivityViewModel(app: Application) : AndroidViewModel(app) {
     val busyActivityIds: StateFlow<Set<Int>> = _busyActivityIds.asStateFlow()
     val requestFeedback: StateFlow<RequestFeedback?> = _requestFeedback.asStateFlow()
 
-    val activities = activityRepository.activities
+    val activities = currentUserId
+        .flatMapLatest { userId -> activityRepository.activities(userId) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val calendarActivities = forCurrentUser(activityRepository::calendarActivities)
@@ -53,9 +55,6 @@ class ActivityViewModel(app: Application) : AndroidViewModel(app) {
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    init {
-        viewModelScope.launch { activityRepository.seedActivitiesIfEmpty() }
-    }
 
     private fun <T> forCurrentUser(query: (Int) -> kotlinx.coroutines.flow.Flow<List<T>>) =
         currentUserId.flatMapLatest { userId ->
@@ -99,18 +98,9 @@ class ActivityViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun create(
-        title: String,
-        category: String,
-        description: String,
-        dateTime: LocalDateTime,
-        place: String,
-        organizer: String,
-        creatorId: Int?,
-        onDone: () -> Unit
-    ) {
+    fun create(data: NewActivityData, organizer: String, creatorId: Int?, onDone: () -> Unit) {
         viewModelScope.launch {
-            activityRepository.create(title, category, description, dateTime, place, organizer, creatorId)
+            activityRepository.create(data, organizer, creatorId)
             onDone()
         }
     }

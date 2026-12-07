@@ -18,5 +18,5 @@ data class ActivityItem(
     val requiresApproval: Boolean = false,
     val priceRange: String = "Gratis",
     val participation: ParticipationState = ParticipationState.VISITOR,
-    val imageRes: Int? = null
+    val imageUri: String? = null
 )

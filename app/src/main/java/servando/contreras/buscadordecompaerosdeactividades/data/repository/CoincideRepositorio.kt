@@ -7,10 +7,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.PastActivityRow
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.parseConfirmedParticipants
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.withContext
-import servando.contreras.buscadordecompaerosdeactividades.data.ActivityHistory
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.Ajustes
-import servando.contreras.buscadordecompaerosdeactividades.data.CuentaDemo
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.EstadoSolicitud
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.Notificacion
 import servando.contreras.buscadordecompaerosdeactividades.data.NuevaCuenta
@@ -22,7 +24,6 @@ import servando.contreras.buscadordecompaerosdeactividades.data.local.AppDatabas
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.NotificacionEntity
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.UsuarioEntity
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.aDominio
-import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.aEntidad
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.conPerfil
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthUser
 import servando.contreras.buscadordecompaerosdeactividades.domain.repository.SessionRepository
@@ -36,7 +37,7 @@ class CoincideRepositorio(private val db: AppDatabase) : SessionRepository {
 
     private val usuarioDao = db.usuarioDao()
     private val ajustesDao = db.ajustesDao()
-    private val actividadDao = db.actividadDao()
+    private val participationDao = db.participationRequestDao()
     private val notificacionDao = db.notificacionDao()
 
     val ajustes: Flow<Ajustes> = ajustesDao.observar().map { it?.aDominio() ?: Ajustes() }
@@ -47,9 +48,10 @@ class CoincideRepositorio(private val db: AppDatabase) : SessionRepository {
         if (id == null) flowOf(null) else usuarioDao.observar(id).map { it?.aDominio() }
     }
 
-    val historial: Flow<List<PastActivity>> = usuarioActivoId.flatMapLatest { id ->
-        if (id == null) flowOf(emptyList())
-        else actividadDao.observarDe(id).map { filas -> filas.map { it.aDominio() } }
+    val historial: Flow<List<PastActivity>> = perfil.flatMapLatest { perfil ->
+        if (perfil == null) flowOf(emptyList())
+        else participationDao.observePastActivities(perfil.email)
+            .map { filas -> filas.map { it.aPasada() } }
     }
 
     val notificaciones: Flow<List<Notificacion>> = usuarioActivoId.flatMapLatest { id ->
@@ -71,16 +73,28 @@ class CoincideRepositorio(private val db: AppDatabase) : SessionRepository {
         return null
     }
 
-    suspend fun sincronizarCuenta(nombre: String, usuario: String, correo: String, fotoUri: String?) {
+    suspend fun sincronizarCuenta(
+        nombre: String,
+        usuario: String,
+        correo: String,
+        fotoUri: String?
+    ) {
         val email = correo.trim().lowercase()
         if (email.isBlank()) return
         val existente = usuarioDao.buscarPorCorreo(email)
         val id = if (existente != null) {
-            if (fotoUri != null && existente.fotoUri == null) usuarioDao.actualizar(existente.copy(fotoUri = fotoUri))
+            if (fotoUri != null && existente.fotoUri == null) usuarioDao.actualizar(
+                existente.copy(
+                    fotoUri = fotoUri
+                )
+            )
             existente.id
         } else {
-            var nick = Filtro.usuario(usuario).ifBlank { Filtro.usuario(email.substringBefore("@")) }.ifBlank { "usuario" }
-            if (usuarioDao.buscarPorUsuario(nick) != null) nick = "$nick.${System.currentTimeMillis() % 10_000}"
+            var nick =
+                Filtro.usuario(usuario).ifBlank { Filtro.usuario(email.substringBefore("@")) }
+                    .ifBlank { "usuario" }
+            if (usuarioDao.buscarPorUsuario(nick) != null) nick =
+                "$nick.${System.currentTimeMillis() % 10_000}"
             val nuevoId = usuarioDao.insertar(
                 UsuarioEntity(
                     nombreCompleto = nombre.trim(),
@@ -153,8 +167,10 @@ class CoincideRepositorio(private val db: AppDatabase) : SessionRepository {
         val id = ajustesDao.obtener()?.usuarioActivoId ?: return "Inicia sesión de nuevo."
         val actual = usuarioDao.obtener(id) ?: return "No se encontró tu cuenta."
         val correo = perfil.email.trim().lowercase()
-        usuarioDao.buscarPorCorreo(correo)?.let { if (it.id != id) return "Ese correo ya lo usa otra cuenta." }
-        usuarioDao.buscarPorUsuario(perfil.username)?.let { if (it.id != id) return "Ese nombre de usuario ya está en uso." }
+        usuarioDao.buscarPorCorreo(correo)
+            ?.let { if (it.id != id) return "Ese correo ya lo usa otra cuenta." }
+        usuarioDao.buscarPorUsuario(perfil.username)
+            ?.let { if (it.id != id) return "Ese nombre de usuario ya está en uso." }
         usuarioDao.actualizar(actual.conPerfil(perfil.copy(email = correo)))
         return null
     }
@@ -184,9 +200,11 @@ class CoincideRepositorio(private val db: AppDatabase) : SessionRepository {
         }
     }
 
-    suspend fun cambiarModoOscuro(activado: Boolean) = actualizarAjustes { it.copy(modoOscuro = activado) }
+    suspend fun cambiarModoOscuro(activado: Boolean) =
+        actualizarAjustes { it.copy(modoOscuro = activado) }
 
-    suspend fun cambiarBiometria(activada: Boolean) = actualizarAjustes { it.copy(biometria = activada) }
+    suspend fun cambiarBiometria(activada: Boolean) =
+        actualizarAjustes { it.copy(biometria = activada) }
 
     private suspend fun actualizarAjustes(cambio: (AjustesEntity) -> AjustesEntity) {
         db.withTransaction {
@@ -197,67 +215,14 @@ class CoincideRepositorio(private val db: AppDatabase) : SessionRepository {
 
     suspend fun prepararDatosIniciales() {
         ajustesDao.insertarSiNoExiste(AjustesEntity())
-        val demoId = usuarioDao.buscarPorCorreo(CuentaDemo.CORREO)?.id ?: crearCuentaDemo()
-        if (notificacionDao.contar(demoId) == 0) {
-            notificacionDao.insertarTodas(notificacionesDemo(demoId))
-        }
     }
 
-    private suspend fun crearCuentaDemo(): Long {
-        val id = crearUsuario(CuentaDemo.cuenta)
-        usuarioDao.obtener(id)?.let { usuario ->
-            usuarioDao.actualizar(
-                usuario.copy(
-                    ciudad = UserProfile.Sample.city,
-                    biografia = UserProfile.Sample.bio,
-                    intereses = UserProfile.Sample.interests,
-                    amigos = UserProfile.Sample.friends,
-                    solicitudesPendientes = UserProfile.Sample.pendingFriendRequests
-                )
-            )
-        }
-        actividadDao.insertarTodas(ActivityHistory.items.map { it.aEntidad(id) })
-        return id
-    }
 
-    private fun notificacionesDemo(usuarioId: Long): List<NotificacionEntity> {
-        val ahora = LocalDateTime.now()
-        val planRetiro = "«Una vuelta al Retiro, sin prisa» · Sáb. 24 oct. · 10:00"
-        fun nueva(
-            tipo: TipoNotificacion, titulo: String, mensaje: String, hace: LocalDateTime,
-            persona: String? = null, leida: Boolean = false
-        ) = NotificacionEntity(
-            usuarioId = usuarioId,
-            tipo = tipo,
-            titulo = titulo,
-            mensaje = mensaje,
-            fechaHora = hace,
-            leida = leida,
-            persona = persona,
-            estado = if (tipo == TipoNotificacion.AMISTAD) EstadoSolicitud.PENDIENTE else null
-        )
-        return listOf(
-            nueva(
-                TipoNotificacion.AMISTAD, "Carla Núñez te envió una solicitud de amistad",
-                "Coincidieron en «Dibuja, charla, repite».", ahora.minusMinutes(10), "Carla Núñez"),
-            nueva(
-                TipoNotificacion.PARTICIPACION, "Elena Torres quiere unirse a tu plan",
-                planRetiro, ahora.minusMinutes(15), "Elena Torres"),
-            nueva(
-                TipoNotificacion.PARTICIPACION, "Diego Pérez quiere unirse a tu plan",
-                planRetiro, ahora.minusHours(1), "Diego Pérez"),
-            nueva(
-                TipoNotificacion.AMISTAD, "Pablo Torres te envió una solicitud de amistad",
-                "Coincidieron en «Club de lectura».", ahora.minusHours(2), "Pablo Torres"),
-            nueva(
-                TipoNotificacion.RECORDATORIO, "Tu próximo plan: Café, apuntes y foco",
-                "Sáb. 17 oct. · 16:30 · Café La Bicicleta, Malasaña", ahora.minusHours(3)),
-            nueva(
-                TipoNotificacion.AMISTAD, "Laura Gil te envió una solicitud de amistad",
-                "Coincidieron en «Intercambio de idiomas».", ahora.minusDays(1), "Laura Gil"),
-            nueva(
-                TipoNotificacion.ESTADISTICAS, "Tu resumen de actividad está listo",
-                "Septiembre fue tu mes más activo, con 7 planes.", ahora.minusDays(2), leida = true)
-        )
-    }
+    private fun PastActivityRow.aPasada() = PastActivity(
+        date = Instant.ofEpochMilli(dateTimeMillis).atZone(ZoneId.systemDefault()).toLocalDate(),
+        title = title,
+        category = category,
+        organized = isOrganizer,
+        people = parseConfirmedParticipants(confirmed).filter { it != userName.trim() }
+    )
 }

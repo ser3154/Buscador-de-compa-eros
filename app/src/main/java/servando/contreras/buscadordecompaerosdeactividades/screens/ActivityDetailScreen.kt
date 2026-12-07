@@ -35,6 +35,8 @@ import servando.contreras.buscadordecompaerosdeactividades.R
 import servando.contreras.buscadordecompaerosdeactividades.components.*
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ActivityItem
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationState
+import androidx.compose.ui.graphics.ImageBitmap
+import servando.contreras.buscadordecompaerosdeactividades.components.rememberProfilePhoto
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.*
 
 @Composable
@@ -76,8 +78,8 @@ private fun ActivityDetailContent(activity: ActivityItem, onJoin: () -> Unit, on
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showBiometric by remember { mutableStateOf(false) }
 
-    val imageRes = activity.imageRes ?: if (activity.id == 2) R.drawable.profile_cafe_apuntes else null
-    ActivityImage(imageRes, activity.title)
+    val photo = rememberProfilePhoto(activity.imageUri, 900)
+    ActivityImage(photo, activity.title)
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PublicVisibilityTag(isPublic = activity.isPublic)
@@ -99,7 +101,7 @@ private fun ActivityDetailContent(activity: ActivityItem, onJoin: () -> Unit, on
     Spacer(Modifier.height(16.dp))
     Box(Modifier.fillMaxWidth().height(1.dp).background(CoincideBorder))
     Spacer(Modifier.height(16.dp))
-    Text("Un paseo, muchas coincidencias.", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+    Text("Sobre el plan", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
     Spacer(Modifier.height(8.dp))
     Text(activity.description, fontSize = 13.sp, lineHeight = 20.sp, color = CoincideDark)
     Spacer(Modifier.height(16.dp))
@@ -202,11 +204,11 @@ private fun ActivityDetailContent(activity: ActivityItem, onJoin: () -> Unit, on
 }
 
 @Composable
-private fun ActivityImage(imageRes: Int?, activityTitle: String) {
+private fun ActivityImage(photo: ImageBitmap?, activityTitle: String) {
     val shape = RoundedCornerShape(14.dp)
-    if (imageRes != null) {
+    if (photo != null) {
         Image(
-            painter = painterResource(imageRes), contentDescription = "Imagen de la actividad $activityTitle",
+            bitmap = photo, contentDescription = "Imagen de la actividad $activityTitle",
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxWidth().height(180.dp).clip(shape)
         )

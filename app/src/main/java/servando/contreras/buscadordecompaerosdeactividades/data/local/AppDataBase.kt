@@ -7,14 +7,11 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.ActividadDao
-import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.ActivityDao
 import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.AjustesDao
 import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.NotificacionDao
 import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.ParticipationRequestDao
 import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.UserDao
 import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.UsuarioDao
-import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.ActividadPasadaEntity
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.ActivityEntity
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.ActivityParticipation
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.AjustesEntity
@@ -22,6 +19,7 @@ import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.Not
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.ParticipationRequestEntity
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.UserEntity
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.UsuarioEntity
+import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.ActivityDao
 
 @Database(
     entities = [
@@ -31,10 +29,9 @@ import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.Usu
         ActivityParticipation::class,
         UsuarioEntity::class,
         AjustesEntity::class,
-        ActividadPasadaEntity::class,
         NotificacionEntity::class
     ],
-    version = 4,
+    version = 6,
     exportSchema = false
 )
 @TypeConverters(Convertidores::class)
@@ -44,7 +41,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun participationRequestDao(): ParticipationRequestDao
     abstract fun usuarioDao(): UsuarioDao
     abstract fun ajustesDao(): AjustesDao
-    abstract fun actividadDao(): ActividadDao
     abstract fun notificacionDao(): NotificacionDao
 
     companion object {
@@ -95,14 +91,26 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE activities ADD COLUMN isPublic INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE activities ADD COLUMN priceRange TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE activities ADD COLUMN imageUri TEXT")
+            }
+        }
+
         fun get(context: Context): AppDatabase = INSTANCE ?: synchronized(this) {
             INSTANCE ?: Room.databaseBuilder(
                 context.applicationContext,
                 AppDatabase::class.java,
                 "coincide.db"
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
-                //la consolidación reinicia las bases locales anteriores en cada dispositivo.
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_5_6, MIGRATION_6_7)
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
                 .also { INSTANCE = it }

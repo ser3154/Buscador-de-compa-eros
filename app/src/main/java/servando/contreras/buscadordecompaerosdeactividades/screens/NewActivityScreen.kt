@@ -25,10 +25,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import servando.contreras.buscadordecompaerosdeactividades.components.*
 import servando.contreras.buscadordecompaerosdeactividades.components.CoincidePickerField
-import servando.contreras.buscadordecompaerosdeactividades.data.SampleData
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.*
+import servando.contreras.buscadordecompaerosdeactividades.data.ActivityCategories
 import servando.contreras.buscadordecompaerosdeactividades.utilities.Filtro
 import servando.contreras.buscadordecompaerosdeactividades.utilities.Validar
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.NewActivityData
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import servando.contreras.buscadordecompaerosdeactividades.components.rememberProfilePhoto
+import servando.contreras.buscadordecompaerosdeactividades.utilities.copyToInternalStorage
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -43,7 +62,7 @@ private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 @Composable
 fun NewActivityScreen(
     onBack: () -> Unit,
-    onPublish: (title: String, category: String, description: String, dateTime: LocalDateTime, place: String) -> Unit
+    onPublish: (NewActivityData) -> Unit
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("") }
@@ -54,13 +73,26 @@ fun NewActivityScreen(
     var minutesOfDay by rememberSaveable { mutableStateOf<Int?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
+    var maxText by rememberSaveable { mutableStateOf("8") }
+    var price by rememberSaveable { mutableStateOf("") }
+    var requiresApproval by rememberSaveable { mutableStateOf(false) }
+    var isPublic by rememberSaveable { mutableStateOf(true) }
 
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var imagePath by rememberSaveable { mutableStateOf<String?>(null) }
+    val imageBitmap = rememberProfilePhoto(imagePath, 900)
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            imagePath = withContext(Dispatchers.IO) { copyToInternalStorage(context, uri, "activity_photos") }
+        }
+    }
     val selectedDate = dateEpochDay?.let { LocalDate.ofEpochDay(it) }
     val minutes = minutesOfDay
     val selectedDateTime = if (selectedDate != null && minutes != null)
         LocalDateTime.of(selectedDate, LocalTime.of(minutes / 60, minutes % 60)) else null
 
-    val categories = SampleData.activityCategories
+    val categories = ActivityCategories.all
 
     val nameError = Validar.requerido(name, "el nombre de la actividad")
     val categoryError = if (category.isBlank()) "Elige una categoría." else null
@@ -72,12 +104,24 @@ fun NewActivityScreen(
         else -> null
     }
     val placeError = Validar.requerido(place, "el lugar")
-    val allValid = listOf(nameError, categoryError, descriptionError, dateError, timeError, placeError).all { it == null }
+    val maxParticipants = maxText.toIntOrNull()
+    val maxError =
+        if (maxParticipants == null || maxParticipants !in 2..50) "Escribe un cupo entre 2 y 50." else null
+    val allValid = listOf(
+        nameError,
+        categoryError,
+        descriptionError,
+        dateError,
+        timeError,
+        placeError,
+        maxError
+    ).all { it == null }
 
     if (showDatePicker) {
         val todayUtc = LocalDate.now().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
         val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = selectedDate?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
+            initialSelectedDateMillis = selectedDate?.atStartOfDay(ZoneOffset.UTC)?.toInstant()
+                ?.toEpochMilli(),
             yearRange = LocalDate.now().year..(LocalDate.now().year + 2),
             selectableDates = object : SelectableDates {
                 override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis >= todayUtc
@@ -89,12 +133,17 @@ fun NewActivityScreen(
             confirmButton = {
                 TextButton(onClick = {
                     pickerState.selectedDateMillis?.let {
-                        dateEpochDay = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
+                        dateEpochDay = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+                            .toEpochDay()
                     }
                     showDatePicker = false
                 }) { Text("Aceptar") }
             },
-            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancelar") } }
+            dismissButton = {
+                TextButton(onClick = {
+                    showDatePicker = false
+                }) { Text("Cancelar") }
+            }
         ) { DatePicker(state = pickerState) }
     }
 
@@ -119,7 +168,11 @@ fun NewActivityScreen(
                     showTimePicker = false
                 }) { Text("Aceptar") }
             },
-            dismissButton = { TextButton(onClick = { showTimePicker = false }) { Text("Cancelar") } }
+            dismissButton = {
+                TextButton(onClick = {
+                    showTimePicker = false
+                }) { Text("Cancelar") }
+            }
         )
     }
 
@@ -213,6 +266,37 @@ fun NewActivityScreen(
             else "Cuenta qué harás y qué necesitan saber las personas para participar. ${description.length}/300"
         )
 
+        Spacer(Modifier.height(14.dp))
+        Text("Foto de la actividad (opcional)", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = CoincideDark)
+        Spacer(Modifier.height(8.dp))
+        val photoShape = RoundedCornerShape(12.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(160.dp)
+                .clip(photoShape)
+                .background(CoincideSoft)
+                .border(1.dp, CoincideBorder, photoShape)
+                .clickable {
+                    galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            if (imageBitmap != null) {
+                Image(
+                    bitmap = imageBitmap,
+                    contentDescription = "Foto elegida para la actividad",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Text("Toca para elegir una foto", fontSize = 15.sp, color = CoincideTeal)
+            }
+        }
+        if (imagePath != null) {
+            TextButton(onClick = { imagePath = null }) { Text("Quitar foto") }
+        }
+
         Spacer(Modifier.height(20.dp))
         Box(
             modifier = Modifier
@@ -222,7 +306,12 @@ fun NewActivityScreen(
         )
         Spacer(Modifier.height(20.dp))
 
-        Text("Cuándo nos vemos", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+        Text(
+            "Cuándo nos vemos",
+            fontSize = 19.sp,
+            fontWeight = FontWeight.Bold,
+            color = CoincideDark
+        )
         Spacer(Modifier.height(12.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -237,7 +326,8 @@ fun NewActivityScreen(
             Box(Modifier.weight(1f)) {
                 CoincidePickerField(
                     label = "Hora",
-                    value = minutes?.let { LocalTime.of(it / 60, it % 60).format(timeFormatter) }.orEmpty(),
+                    value = minutes?.let { LocalTime.of(it / 60, it % 60).format(timeFormatter) }
+                        .orEmpty(),
                     placeholder = "Elige la hora",
                     onClick = { showTimePicker = true }
                 )
@@ -256,16 +346,82 @@ fun NewActivityScreen(
             helper = if (showErrors) placeError else null
         )
 
+        Spacer(Modifier.height(20.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(CoincideBorder))
+        Spacer(Modifier.height(20.dp))
+        Text("Detalles", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+        Spacer(Modifier.height(12.dp))
+
+        CoincideTextField(
+            label = "Cupo máximo (contándote a ti)",
+            value = maxText,
+            onValueChange = { maxText = it.filter(Char::isDigit).take(2) },
+            placeholder = "8",
+            keyboardType = KeyboardType.Number,
+            isError = showErrors && maxError != null,
+            helper = if (showErrors && maxError != null) maxError else "Entre 2 y 50 personas."
+        )
+        Spacer(Modifier.height(14.dp))
+        CoincideTextField(
+            label = "Costo aproximado por persona (opcional)",
+            value = price,
+            onValueChange = { price = it.filter(Char::isDigit).take(5) },
+            placeholder = "Ej. 60 (en MXN)",
+            keyboardType = KeyboardType.Number,
+            helper = "Déjalo vacío si es gratis."
+        )
+        Spacer(Modifier.height(16.dp))
+        SwitchRow(
+            "Requiere aprobación",
+            "Las personas envían solicitud y tú decides quién entra.",
+            requiresApproval
+        ) { requiresApproval = it }
+        Spacer(Modifier.height(12.dp))
+        SwitchRow(
+            "Actividad pública",
+            "Si la desactivas, solo tú la verás en Explorar.",
+            isPublic
+        ) { isPublic = it }
+
+
         Spacer(Modifier.height(24.dp))
         PrimaryButton("Publicar actividad", onClick = {
             showErrors = true
-            if (allValid && selectedDateTime != null) {
-                onPublish(name.trim(), category, description.trim(), selectedDateTime, place.trim())
+            if (allValid && selectedDateTime != null && maxParticipants != null) {
+                val cost = price.toIntOrNull()?.takeIf { it > 0 }?.let { "\$$it MXN" }.orEmpty()
+                onPublish(
+                    NewActivityData(
+                        title = name.trim(),
+                        category = category,
+                        description = description.trim(),
+                        dateTime = selectedDateTime,
+                        place = place.trim(),
+                        maxParticipants = maxParticipants,
+                        requiresApproval = requiresApproval,
+                        isPublic = isPublic,
+                        priceRange = cost,
+                        imageUri = imagePath
+                    )
+                )
             }
         })
-        Spacer(Modifier.height(16.dp))
     }
 }
+    @Composable
+    private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+        Row(
+            Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = CoincideDark)
+                Text(subtitle, fontSize = 13.sp, color = CoincideHint)
+            }
+            Spacer(Modifier.width(12.dp))
+            Switch(checked = checked, onCheckedChange = null)
+        }
+    }
+
 
 @Composable
 private fun ValidationError(message: String) {

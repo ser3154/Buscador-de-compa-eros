@@ -26,8 +26,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import servando.contreras.buscadordecompaerosdeactividades.R
 import servando.contreras.buscadordecompaerosdeactividades.components.CategoryChip
+import servando.contreras.buscadordecompaerosdeactividades.components.rememberProfilePhoto
+import servando.contreras.buscadordecompaerosdeactividades.data.ActivityCategories
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ActivityItem
-import servando.contreras.buscadordecompaerosdeactividades.data.SampleData
 import servando.contreras.buscadordecompaerosdeactividades.data.initialsOf
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.*
 
@@ -44,7 +45,7 @@ fun ExploreScreen(
     var search by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Todo") }
 
-    val categories = SampleData.filterCategories
+    val categories = ActivityCategories.filter
     val filteredActivities = activities.filter { activity ->
         (selectedCategory == "Todo" || activity.category == selectedCategory) &&
             activity.title.contains(search.trim(), ignoreCase = true)
@@ -178,7 +179,7 @@ fun ExploreScreen(
 @Composable
 private fun ActivityCard(activity: ActivityItem, onClick: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
-    val imageRes = activity.imageRes ?: if (activity.id == 2) R.drawable.profile_cafe_apuntes else null
+    val photo = rememberProfilePhoto(activity.imageUri, 600)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -188,10 +189,10 @@ private fun ActivityCard(activity: ActivityItem, onClick: () -> Unit) {
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, CoincideBorder, shape)
     ) {
-        if (imageRes != null) {
+        if (photo != null) {
             Image(
-                painter = painterResource(imageRes),
-                contentDescription = "Personas realizando la actividad ${activity.title}",
+                bitmap = photo,
+                contentDescription = "Foto de la actividad ${activity.title}",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxWidth()

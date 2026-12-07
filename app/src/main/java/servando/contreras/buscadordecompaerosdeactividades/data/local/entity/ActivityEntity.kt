@@ -24,7 +24,10 @@ data class ActivityEntity(
     val confirmed: String = "",
     val participation: String = ParticipationState.VISITOR.name,
     val creatorId: Int? = null,
-    @ColumnInfo(defaultValue = "0") val requiresApproval: Boolean = false
+    @ColumnInfo(defaultValue = "0") val requiresApproval: Boolean = false,
+    @ColumnInfo(defaultValue = "1") val isPublic: Boolean = true,
+    @ColumnInfo(defaultValue = "''") val priceRange: String = "",
+    val imageUri: String? = null
 )
 
 private val dateFormatter = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.forLanguageTag("es-ES"))
@@ -45,6 +48,9 @@ fun ActivityEntity.toItem(): ActivityItem {
         maxParticipants = maxParticipants,
         confirmed = confirmed.split("|").filter { it.isNotBlank() },
         requiresApproval = requiresApproval,
-        participation = ParticipationState.valueOf(participation)
+        isPublic = isPublic,
+        priceRange = priceRange.ifBlank { "Gratis" },
+        participation = ParticipationState.valueOf(participation),
+        imageUri = imageUri
     )
 }

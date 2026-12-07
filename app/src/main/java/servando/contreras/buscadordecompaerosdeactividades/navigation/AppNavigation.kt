@@ -208,9 +208,9 @@ fun AppNavigation(
             composable(Routes.NEW_ACTIVITY) {
                 NewActivityScreen(
                     onBack = { navController.popBackStack() },
-                    onPublish = { title, category, description, dateTime, place ->
+                    onPublish = { data ->
                         activityViewModel.create(
-                            title, category, description, dateTime, place,
+                            data,
                             organizer = authViewModel.currentUser?.fullName ?: "Yo",
                             creatorId = authViewModel.currentUser?.id,
                             onDone = { navController.popBackStack() }
@@ -272,6 +272,7 @@ fun AppNavigation(
             }
 
             composable(Routes.PROFILE) {
+                val calendarActivities by activityViewModel.calendarActivities.collectAsState()
                 val perfilActual = profile ?: return@composable
                 ProfileScreen(
                     profile = perfilActual,
@@ -282,7 +283,9 @@ fun AppNavigation(
                     onCalendar = { openMainRoute(Routes.CALENDAR) },
                     onNewActivity = { navController.navigate(Routes.NEW_ACTIVITY) },
                     onLogout = { logout() },
-                    onUnavailable = { section -> unavailableSection = section }
+                    onUnavailable = { section -> unavailableSection = section },
+                    upcoming = calendarActivities.filter { it.dateTimeMillis > System.currentTimeMillis() },
+                    onOpenActivity = { navController.navigate(Routes.activityDetail(it)) }
                 )
             }
 

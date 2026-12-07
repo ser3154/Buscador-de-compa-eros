@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import servando.contreras.buscadordecompaerosdeactividades.CoincideApp
-import servando.contreras.buscadordecompaerosdeactividades.data.ActivityHistory
 import servando.contreras.buscadordecompaerosdeactividades.data.PeriodStats
 import servando.contreras.buscadordecompaerosdeactividades.data.statsFor
 import java.time.LocalDate
@@ -32,11 +31,9 @@ data class EstadisticasUiState(
 class EstadisticasViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repositorio = getApplication<CoincideApp>().repositorio
-    private val hoy = ActivityHistory.today
 
     private val periodo = MutableStateFlow(PeriodoEstadisticas.TRES_MESES)
-    private val rangoPersonalizado = MutableStateFlow(hoy.minusDays(13) to hoy)
-
+    private val rangoPersonalizado = MutableStateFlow(LocalDate.now().let { it.minusDays(13) to it })
     val uiState: StateFlow<EstadisticasUiState?> =
         combine(repositorio.historial, periodo, rangoPersonalizado) { actividades, periodoActual, rango ->
             val (inicio, fin) = fechasDe(periodoActual, rango)
@@ -52,11 +49,17 @@ class EstadisticasViewModel(application: Application) : AndroidViewModel(applica
         periodo.value = PeriodoEstadisticas.PERSONALIZADO
     }
 
-    private fun fechasDe(periodo: PeriodoEstadisticas, personalizado: Pair<LocalDate, LocalDate>) = when (periodo) {
-        PeriodoEstadisticas.SIETE_DIAS -> hoy.minusDays(6) to hoy
-        PeriodoEstadisticas.TREINTA_DIAS -> hoy.minusDays(29) to hoy
-        PeriodoEstadisticas.TRES_MESES -> hoy.minusMonths(3).plusDays(1) to hoy
-        PeriodoEstadisticas.ESTE_ANIO -> hoy.withDayOfYear(1) to hoy
-        PeriodoEstadisticas.PERSONALIZADO -> personalizado
+    private fun fechasDe(
+        periodo: PeriodoEstadisticas,
+        personalizado: Pair<LocalDate, LocalDate>
+    ): Pair<LocalDate, LocalDate> {
+        val hoy = LocalDate.now()
+        return when (periodo) {
+            PeriodoEstadisticas.SIETE_DIAS -> hoy.minusDays(6) to hoy
+            PeriodoEstadisticas.TREINTA_DIAS -> hoy.minusDays(29) to hoy
+            PeriodoEstadisticas.TRES_MESES -> hoy.minusMonths(3).plusDays(1) to hoy
+            PeriodoEstadisticas.ESTE_ANIO -> hoy.withDayOfYear(1) to hoy
+            PeriodoEstadisticas.PERSONALIZADO -> personalizado
+        }
     }
 }
