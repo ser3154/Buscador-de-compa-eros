@@ -115,13 +115,16 @@ fun ActivityDetailRoute(
     val activity by remember(activityId, usuario?.id) {
         activityViewModel.detail(activityId, usuario?.id)
     }.collectAsStateWithLifecycle(initialValue = null)
+    val editState by activityViewModel.editState.collectAsStateWithLifecycle()
     ActivityDetailScreen(
+        editState = editState,
+        onResetEdit = activityViewModel::resetEditState,
         activity = activity,
         onBack = onBack,
         onJoin = { usuario?.let { activityViewModel.join(activityId, it.id, it.fullName) } },
         onLeave = { usuario?.let { activityViewModel.leave(activityId, it.id) } },
         onEdit = { title, description, place ->
-            usuario?.let { activityViewModel.edit(activityId, it.id, title, description, place) }
+            activityViewModel.edit(activityId, usuario?.id, title, description, place)
         },
         onDelete = { usuario?.let { activityViewModel.delete(activityId, it.id, onDeleted) } }
     )

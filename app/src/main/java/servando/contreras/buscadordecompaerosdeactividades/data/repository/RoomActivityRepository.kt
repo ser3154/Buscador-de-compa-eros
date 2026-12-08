@@ -111,8 +111,8 @@ class RoomActivityRepository(private val database: AppDatabase) : ActivityReposi
         }
     }
 
-    override suspend fun edit(activityId: Int, userId: Int, title: String, description: String, place: String) {
-        activityDao.edit(activityId, userId, title, description, place)
+    override suspend fun edit(activityId: Int, userId: Int, title: String, description: String, place: String): Boolean {
+        return activityDao.edit(activityId, userId, title, description, place) == 1
     }
 
     override suspend fun delete(activityId: Int, userId: Int) {
