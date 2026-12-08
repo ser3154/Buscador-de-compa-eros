@@ -26,15 +26,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import servando.contreras.buscadordecompaerosdeactividades.R
 import servando.contreras.buscadordecompaerosdeactividades.components.PlanningColors
-import servando.contreras.buscadordecompaerosdeactividades.data.MonthStat
-import servando.contreras.buscadordecompaerosdeactividades.data.PastActivity
-import servando.contreras.buscadordecompaerosdeactividades.data.PeriodStats
+import servando.contreras.buscadordecompaerosdeactividades.data.ActivityCategories
 import servando.contreras.buscadordecompaerosdeactividades.data.initialsOf
-import servando.contreras.buscadordecompaerosdeactividades.data.statsFor
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.MonthStat
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.PastActivity
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.PeriodStats
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.statsFor
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.BuscadorDeCompañerosDeActividadesTheme
 import servando.contreras.buscadordecompaerosdeactividades.viewmodel.EstadisticasUiState
+import servando.contreras.buscadordecompaerosdeactividades.viewmodel.EstadisticasViewModel
 import servando.contreras.buscadordecompaerosdeactividades.viewmodel.PeriodoEstadisticas
 import java.time.Instant
 import java.time.LocalDate
@@ -51,6 +55,21 @@ private fun LocalDate.short() = "$dayOfMonth ${monthShort[monthValue - 1]} $year
 private fun LocalDate.toUtcMillis() = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 private fun Long.toLocalDate() = Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()
 private fun plans(n: Int) = if (n == 1) "1 plan" else "$n planes"
+
+/** Conecta el EstadisticasViewModel con la pantalla. */
+@Composable
+fun StatisticsRoute(
+    onBack: () -> Unit,
+    viewModel: EstadisticasViewModel = viewModel(factory = EstadisticasViewModel.Factory)
+) {
+    val estado by viewModel.uiState.collectAsStateWithLifecycle()
+    StatisticsScreen(
+        state = estado ?: return,
+        onPeriodChange = viewModel::elegirPeriodo,
+        onCustomRange = viewModel::elegirRango,
+        onBack = onBack
+    )
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -479,8 +498,14 @@ private fun PeriodPickerDialog(
 private fun StatisticsScreenPreview() {
     val today = LocalDate.now()
     val start = today.minusMonths(3).plusDays(1)
+    val sample = listOf(
+        PastActivity(1, today.minusDays(5), "Noche de juegos de mesa", "Social", true, listOf("Elena Torres", "Iván Mora")),
+        PastActivity(2, today.minusDays(12), "Kilómetros y buena compañía", "Deporte", false, listOf("Marcos Ruiz")),
+        PastActivity(3, today.minusDays(40), "Club de lectura", "Estudio", false, listOf("Laura Gil", "Elena Torres")),
+        PastActivity(4, today.minusDays(70), "Taller de cerámica", "Hobby", false, listOf("Andrea López"))
+    )
     val state = EstadisticasUiState(
-        PeriodoEstadisticas.TRES_MESES, start, today, emptyList<PastActivity>().statsFor(start, today)
+        PeriodoEstadisticas.TRES_MESES, start, today, sample.statsFor(start, today, ActivityCategories.all)
     )
     BuscadorDeCompañerosDeActividadesTheme(darkTheme = false) {
         StatisticsScreen(state, onPeriodChange = {}, onCustomRange = { _, _ -> }, onBack = {})

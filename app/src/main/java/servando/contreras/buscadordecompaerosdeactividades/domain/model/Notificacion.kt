@@ -3,22 +3,31 @@ package servando.contreras.buscadordecompaerosdeactividades.domain.model
 import java.time.LocalDateTime
 
 enum class TipoNotificacion {
+    /** Ya no se crean: se quedan para poder leer filas viejas de la base. */
     AMISTAD,
-    PARTICIPACION,
-    RECORDATORIO,
     ESTADISTICAS,
+
+    /** Alguien quiere unirse (o se unió) a un plan que organizas. */
+    PARTICIPACION,
+
+    /** El organizador respondió a tu solicitud. */
+    RESPUESTA,
+
+    /** Tienes un plan en las próximas 48 horas. */
+    RECORDATORIO,
     BIENVENIDA
 }
 
 enum class EstadoSolicitud { PENDIENTE, ACEPTADA, RECHAZADA }
 
 data class Notificacion(
-    val id: Long,
+    /** Identifica el aviso para saber si ya se leyó: "bd-3", "solicitud-7", "recordatorio-2"... */
+    val clave: String,
     val tipo: TipoNotificacion,
     val titulo: String,
     val mensaje: String,
     val fechaHora: LocalDateTime,
     val leida: Boolean,
     val persona: String? = null,
-    val estado: EstadoSolicitud? = null
+    val actividadId: Int? = null
 )

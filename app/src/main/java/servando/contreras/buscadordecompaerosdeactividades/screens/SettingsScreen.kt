@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -29,14 +30,46 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import servando.contreras.buscadordecompaerosdeactividades.components.*
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.UserProfile
 import servando.contreras.buscadordecompaerosdeactividades.data.initialsOf
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.BuscadorDeCompañerosDeActividadesTheme
 import servando.contreras.buscadordecompaerosdeactividades.utilities.Filtro
 import servando.contreras.buscadordecompaerosdeactividades.utilities.Validar
+import servando.contreras.buscadordecompaerosdeactividades.viewmodel.ConfiguracionViewModel
 
 private const val MAX_PHOTO_BYTES = 10L * 1024 * 1024
+
+/** Conecta el ConfiguracionViewModel con la pantalla. */
+@Composable
+fun SettingsRoute(
+    onBack: () -> Unit,
+    onSaved: () -> Unit,
+    onChangePassword: () -> Unit,
+    onLoggedOut: () -> Unit,
+    viewModel: ConfiguracionViewModel = viewModel(factory = ConfiguracionViewModel.Factory)
+) {
+    val estado by viewModel.uiState.collectAsStateWithLifecycle()
+    val actual = estado ?: return
+    SettingsScreen(
+        profile = actual.perfil,
+        darkTheme = actual.modoOscuro ?: isSystemInDarkTheme(),
+        biometricEnabled = actual.biometria,
+        onDarkThemeChange = viewModel::cambiarModoOscuro,
+        onBiometricChange = viewModel::cambiarBiometria,
+        onSave = { perfil, avisar ->
+            viewModel.guardar(perfil) { error ->
+                avisar(error)
+                if (error == null) onSaved()
+            }
+        },
+        onChangePassword = onChangePassword,
+        onLogout = { viewModel.cerrarSesion(onLoggedOut) },
+        onBack = onBack
+    )
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

@@ -1,51 +1,37 @@
 package servando.contreras.buscadordecompaerosdeactividades.viewmodel
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.stateIn
 import servando.contreras.buscadordecompaerosdeactividades.CoincideApp
-import servando.contreras.buscadordecompaerosdeactividades.data.NuevaCuenta
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthUser
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.UserProfile
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.PerfilRepository
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.SessionRepository
 
-data class SesionUiState(
-    val cargando: Boolean = false,
-    val error: String? = null
-)
+/** Dice quién tiene la sesión abierta. Lo usan las pantallas de actividades para saber "quién soy". */
+class SesionViewModel(
+    sesion: SessionRepository,
+    perfilRepository: PerfilRepository
+) : ViewModel() {
 
-class SesionViewModel(application: Application) : AndroidViewModel(application) {
+    val usuario: StateFlow<AuthUser?> = sesion.currentUser
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    private val repositorio = getApplication<CoincideApp>().repositorio
+    val perfil: StateFlow<UserProfile?> = perfilRepository.perfil
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    private val _estado = MutableStateFlow(SesionUiState())
-    val estado: StateFlow<SesionUiState> = _estado.asStateFlow()
-
-    fun iniciarSesion(correo: String, contrasena: String) = ejecutar {
-        repositorio.iniciarSesion(correo, contrasena)
-    }
-
-    fun registrar(cuenta: NuevaCuenta) = ejecutar { repositorio.registrar(cuenta) }
-
-    fun cerrarSesion() {
-        viewModelScope.launch { repositorio.cerrarSesion() }
-    }
-
-    fun sincronizarCuenta(nombre: String, usuario: String, correo: String, fotoUri: String?) {
-        viewModelScope.launch { repositorio.sincronizarCuenta(nombre, usuario, correo, fotoUri) }
-    }
-
-    fun limpiarError() {
-        _estado.value = _estado.value.copy(error = null)
-    }
-
-    private fun ejecutar(accion: suspend () -> String?) {
-        if (_estado.value.cargando) return
-        _estado.value = SesionUiState(cargando = true)
-        viewModelScope.launch {
-            val error = accion()
-            _estado.value = SesionUiState(cargando = false, error = error)
+    companion object {
+        val Factory = viewModelFactory {
+            initializer {
+                val app = this[APPLICATION_KEY] as CoincideApp
+                SesionViewModel(app.sessionRepository, app.perfilRepository)
+            }
         }
     }
 }

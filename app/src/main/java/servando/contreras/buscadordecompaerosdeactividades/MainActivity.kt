@@ -24,7 +24,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val ajustesViewModel: AjustesViewModel = viewModel()
+            val ajustesViewModel: AjustesViewModel = viewModel(factory = AjustesViewModel.Factory)
             val ajustes by ajustesViewModel.ajustes.collectAsStateWithLifecycle()
             val darkTheme = ajustes?.modoOscuro ?: isSystemInDarkTheme()
 
@@ -37,7 +37,7 @@ class MainActivity : FragmentActivity() {
             }
 
             BuscadorDeCompañerosDeActividadesTheme(darkTheme = darkTheme) {
-                AppNavigation(darkTheme = darkTheme, onDarkThemeChange = ajustesViewModel::cambiarModoOscuro)
+                AppNavigation()
             }
         }
     }

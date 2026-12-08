@@ -1,16 +1,20 @@
 package servando.contreras.buscadordecompaerosdeactividades.viewmodel
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import servando.contreras.buscadordecompaerosdeactividades.CoincideApp
-import servando.contreras.buscadordecompaerosdeactividades.data.PeriodStats
-import servando.contreras.buscadordecompaerosdeactividades.data.statsFor
+import servando.contreras.buscadordecompaerosdeactividades.data.ActivityCategories
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.PeriodStats
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.statsFor
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.MisActividadesRepository
 import java.time.LocalDate
 
 enum class PeriodoEstadisticas(val etiqueta: String) {
@@ -28,16 +32,17 @@ data class EstadisticasUiState(
     val stats: PeriodStats
 )
 
-class EstadisticasViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val repositorio = getApplication<CoincideApp>().repositorio
+class EstadisticasViewModel(misActividades: MisActividadesRepository) : ViewModel() {
 
     private val periodo = MutableStateFlow(PeriodoEstadisticas.TRES_MESES)
-    private val rangoPersonalizado = MutableStateFlow(LocalDate.now().let { it.minusDays(13) to it })
+    private val rangoPersonalizado = MutableStateFlow(LocalDate.now().let { hoy -> hoy.minusDays(13) to hoy })
     val uiState: StateFlow<EstadisticasUiState?> =
-        combine(repositorio.historial, periodo, rangoPersonalizado) { actividades, periodoActual, rango ->
+        combine(misActividades.historial, periodo, rangoPersonalizado) { historial, periodoActual, rango ->
             val (inicio, fin) = fechasDe(periodoActual, rango)
-            EstadisticasUiState(periodoActual, inicio, fin, actividades.statsFor(inicio, fin))
+            EstadisticasUiState(
+                periodoActual, inicio, fin,
+                historial.statsFor(inicio, fin, ActivityCategories.all)
+            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun elegirPeriodo(nuevo: PeriodoEstadisticas) {
@@ -60,6 +65,15 @@ class EstadisticasViewModel(application: Application) : AndroidViewModel(applica
             PeriodoEstadisticas.TRES_MESES -> hoy.minusMonths(3).plusDays(1) to hoy
             PeriodoEstadisticas.ESTE_ANIO -> hoy.withDayOfYear(1) to hoy
             PeriodoEstadisticas.PERSONALIZADO -> personalizado
+        }
+    }
+
+    companion object {
+        val Factory = viewModelFactory {
+            initializer {
+                val app = this[APPLICATION_KEY] as CoincideApp
+                EstadisticasViewModel(app.misActividadesRepository)
+            }
         }
     }
 }

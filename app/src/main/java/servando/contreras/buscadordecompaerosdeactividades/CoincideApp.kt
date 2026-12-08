@@ -7,30 +7,51 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import servando.contreras.buscadordecompaerosdeactividades.data.local.AppDatabase
-import servando.contreras.buscadordecompaerosdeactividades.data.repository.RoomActivityRepository
-import servando.contreras.buscadordecompaerosdeactividades.domain.repository.ActivityRepository
-import servando.contreras.buscadordecompaerosdeactividades.domain.repository.AuthRepository
-import servando.contreras.buscadordecompaerosdeactividades.domain.repository.SessionRepository
-import servando.contreras.buscadordecompaerosdeactividades.data.repository.RoomAuthRepository
+import servando.contreras.buscadordecompaerosdeactividades.data.local.AvisosLeidos
 import servando.contreras.buscadordecompaerosdeactividades.data.repository.CoincideRepositorio
+import servando.contreras.buscadordecompaerosdeactividades.data.repository.MisActividadesRepositorio
+import servando.contreras.buscadordecompaerosdeactividades.data.repository.NotificacionesRepositorio
+import servando.contreras.buscadordecompaerosdeactividades.data.repository.RoomActivityRepository
+import servando.contreras.buscadordecompaerosdeactividades.data.repository.RoomAuthRepository
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.ActivityRepository
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.AjustesRepository
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.AuthRepository
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.MisActividadesRepository
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.NotificacionesRepository
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.PerfilRepository
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.SessionRepository
 
+/**
+ * Aquí se crean los repositorios una sola vez. Los ViewModels solo conocen las interfaces
+ * (ActivityRepository, PerfilRepository...), así que cambiar Room por Firebase se hace aquí.
+ */
 class CoincideApp : Application() {
 
     private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val baseDeDatos by lazy { AppDatabase.get(this) }
 
-    val activityRepository: ActivityRepository by lazy {
-        RoomActivityRepository(AppDatabase.get(this))
+    val activityRepository: ActivityRepository by lazy { RoomActivityRepository(baseDeDatos) }
+    val authRepository: AuthRepository by lazy { RoomAuthRepository(this, baseDeDatos.userDao()) }
+
+    private val repositorio: CoincideRepositorio by lazy { CoincideRepositorio(baseDeDatos) }
+    val sessionRepository: SessionRepository get() = repositorio
+    val perfilRepository: PerfilRepository get() = repositorio
+    val ajustesRepository: AjustesRepository get() = repositorio
+
+    val misActividadesRepository: MisActividadesRepository by lazy {
+        MisActividadesRepositorio(baseDeDatos.actividadDao(), sessionRepository)
     }
-    val authRepository: AuthRepository by lazy {
-        RoomAuthRepository(this, AppDatabase.get(this).userDao())
+    val notificacionesRepository: NotificacionesRepository by lazy {
+        NotificacionesRepositorio(
+            baseDeDatos.notificacionDao(), ajustesRepository, sessionRepository,
+            misActividadesRepository, AvisosLeidos(this)
+        )
     }
-    val repositorio: CoincideRepositorio by lazy { CoincideRepositorio(AppDatabase.get(this)) }
-    val sessionRepository: SessionRepository by lazy { repositorio }
 
     override fun onCreate() {
         super.onCreate()
         limpiarBaseDeDatosAnterior()
-        alcance.launch { repositorio.prepararDatosIniciales() }
+        alcance.launch { repositorio.prepararBaseDeDatos() }
     }
 
     private fun limpiarBaseDeDatosAnterior() {
