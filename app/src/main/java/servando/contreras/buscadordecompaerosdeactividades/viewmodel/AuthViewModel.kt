@@ -96,10 +96,10 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun resetPassword(email: String, newPassword: String, onSuccess: () -> Unit) {
+    fun resetPassword(email: String, onSuccess: () -> Unit) {
         forgotPasswordError = null
         viewModelScope.launch {
-            when (val result = authRepository.resetPassword(email, newPassword)) {
+            when (val result = authRepository.resetPassword(email)) {
                 is AuthResult.Success -> onSuccess()
                 is AuthResult.Failure -> forgotPasswordError = result.message
             }

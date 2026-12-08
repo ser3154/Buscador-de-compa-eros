@@ -8,7 +8,6 @@ import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthRegi
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthResult
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthUser
 import servando.contreras.buscadordecompaerosdeactividades.domain.repository.AuthRepository
-
 class RoomAuthRepository(
     context: Context,
     private val userDao: UserDao
@@ -60,14 +59,8 @@ class RoomAuthRepository(
             ?: AuthResult.Failure("Inicia sesión una vez con tu contraseña para activar la biometría.")
     }
 
-    override suspend fun resetPassword(email: String, newPassword: String): AuthResult<Unit> {
-        val rowsUpdated = userDao.updatePassword(
-            email.trim().lowercase(),
-            PasswordHasher.hash(newPassword)
-        )
-        return if (rowsUpdated > 0) AuthResult.Success(Unit)
-        else AuthResult.Failure("No existe una cuenta con ese correo.")
-    }
+    override suspend fun resetPassword(email: String): AuthResult<Unit> =
+        AuthResult.Failure("Recuperar contraseña requiere conexión con Firebase.")
 
     private fun UserEntity.toAuthUser() = AuthUser(
         id = id,

@@ -2,6 +2,7 @@ package servando.contreras.buscadordecompaerosdeactividades.data.local.entity
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ActivityItem
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationState
@@ -10,7 +11,10 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-@Entity(tableName = "activities")
+@Entity(
+    tableName = "activities",
+    indices = [Index(value = ["remoteId"], unique = true)]
+)
 data class ActivityEntity(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val title: String,
@@ -27,7 +31,8 @@ data class ActivityEntity(
     @ColumnInfo(defaultValue = "0") val requiresApproval: Boolean = false,
     @ColumnInfo(defaultValue = "1") val isPublic: Boolean = true,
     @ColumnInfo(defaultValue = "''") val priceRange: String = "",
-    val imageUri: String? = null
+    val imageUri: String? = null,
+    val remoteId: String? = null
 )
 
 private val dateFormatter = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.forLanguageTag("es-ES"))

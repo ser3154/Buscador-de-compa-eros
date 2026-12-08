@@ -84,5 +84,3 @@ fun List<PastActivity>.statsFor(start: LocalDate, end: LocalDate): PeriodStats {
     )
 }
 
-fun initialsOf(name: String) = name.split(" ").filter { it.isNotBlank() }.take(2)
-    .joinToString("") { it.first().uppercase() }

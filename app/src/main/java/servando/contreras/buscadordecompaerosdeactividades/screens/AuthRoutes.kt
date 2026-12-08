@@ -61,12 +61,11 @@ fun ForgotPasswordRoute(
     ForgotPasswordScreen(
         onBack = onBack,
         error = authViewModel.forgotPasswordError,
-        onSend = { email, newPassword ->
-            authViewModel.resetPassword(email, newPassword, onSuccess = onPasswordChanged)
+        onSend = { email ->
+            authViewModel.resetPassword(email, onSuccess = onPasswordChanged)
         }
     )
 }
-
 /** Revisa que la biometría esté activada y disponible; si sí, muestra el lector de huella o rostro. */
 private fun entrarConBiometria(context: Context, authViewModel: AuthViewModel, onLoggedIn: () -> Unit) {
     val activity = context as? FragmentActivity
