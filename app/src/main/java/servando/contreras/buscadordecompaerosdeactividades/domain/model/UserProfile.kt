@@ -9,9 +9,7 @@ data class UserProfile(
     val city: String,
     val bio: String,
     val photoUri: String? = null,
-    val interests: List<String> = emptyList(),
-    val friends: Int = 0,
-    val pendingFriendRequests: Int = 0
+    val interests: List<String> = emptyList()
 ) {
     val initials: String
         get() = initialsOf(fullName).ifEmpty { "?" }

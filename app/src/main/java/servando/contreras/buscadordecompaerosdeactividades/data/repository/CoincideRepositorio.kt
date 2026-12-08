@@ -1,169 +1,68 @@
 package servando.contreras.buscadordecompaerosdeactividades.data.repository
 
 import androidx.room.withTransaction
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.PastActivityRow
-import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.parseConfirmedParticipants
-import java.time.Instant
-import java.time.ZoneId
-import kotlinx.coroutines.withContext
-import servando.contreras.buscadordecompaerosdeactividades.domain.model.Ajustes
-import servando.contreras.buscadordecompaerosdeactividades.domain.model.EstadoSolicitud
-import servando.contreras.buscadordecompaerosdeactividades.domain.model.Notificacion
-import servando.contreras.buscadordecompaerosdeactividades.data.NuevaCuenta
-import servando.contreras.buscadordecompaerosdeactividades.data.PastActivity
-import servando.contreras.buscadordecompaerosdeactividades.domain.model.TipoNotificacion
-import servando.contreras.buscadordecompaerosdeactividades.domain.model.UserProfile
-import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.AjustesEntity
 import servando.contreras.buscadordecompaerosdeactividades.data.local.AppDatabase
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.AjustesEntity
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.NotificacionEntity
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.UsuarioEntity
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.aDominio
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.conPerfil
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.Ajustes
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthUser
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.TipoNotificacion
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.UserProfile
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.AjustesRepository
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.PerfilRepository
 import servando.contreras.buscadordecompaerosdeactividades.domain.repository.SessionRepository
-import servando.contreras.buscadordecompaerosdeactividades.utilities.Contrasenas
 import servando.contreras.buscadordecompaerosdeactividades.utilities.Filtro
 import java.time.LocalDate
 import java.time.LocalDateTime
 
+/** Guarda en Room el perfil, la sesión abierta y los ajustes de la app. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class CoincideRepositorio(private val db: AppDatabase) : SessionRepository {
+class CoincideRepositorio(private val db: AppDatabase) : SessionRepository, PerfilRepository, AjustesRepository {
 
     private val usuarioDao = db.usuarioDao()
     private val ajustesDao = db.ajustesDao()
-    private val participationDao = db.participationRequestDao()
     private val notificacionDao = db.notificacionDao()
 
-    val ajustes: Flow<Ajustes> = ajustesDao.observar().map { it?.aDominio() ?: Ajustes() }
+    override val ajustes: Flow<Ajustes> = ajustesDao.observar().map { it?.aDominio() ?: Ajustes() }
 
-    private val usuarioActivoId: Flow<Long?> = ajustes.map { it.usuarioActivoId }
+    private val perfilActivoId: Flow<Long?> = ajustes.map { it.usuarioActivoId }.distinctUntilChanged()
 
-    val perfil: Flow<UserProfile?> = usuarioActivoId.flatMapLatest { id ->
+    override val perfil: Flow<UserProfile?> = perfilActivoId.flatMapLatest { id ->
         if (id == null) flowOf(null) else usuarioDao.observar(id).map { it?.aDominio() }
     }
 
-    val historial: Flow<List<PastActivity>> = perfil.flatMapLatest { perfil ->
-        if (perfil == null) flowOf(emptyList())
-        else participationDao.observePastActivities(perfil.email)
-            .map { filas -> filas.map { it.aPasada() } }
+    override val currentUser: Flow<AuthUser?> = perfilActivoId.flatMapLatest { id ->
+        if (id == null) flowOf(null) else usuarioDao.observarCuenta(id)
     }
 
-    val notificaciones: Flow<List<Notificacion>> = usuarioActivoId.flatMapLatest { id ->
-        if (id == null) flowOf(emptyList())
-        else notificacionDao.observarDe(id).map { filas -> filas.map { it.aDominio() } }
-    }
-
-    val notificacionesNoLeidas: Flow<Int> = usuarioActivoId.flatMapLatest { id ->
-        if (id == null) flowOf(0) else notificacionDao.observarNoLeidas(id)
-    }
-
-    suspend fun registrar(cuenta: NuevaCuenta): String? {
-        val correo = cuenta.correo.trim().lowercase()
-        if (usuarioDao.buscarPorCorreo(correo) != null) return "Ya existe una cuenta con ese correo."
-        if (usuarioDao.buscarPorUsuario(cuenta.usuario) != null) return "Ese nombre de usuario ya está en uso."
-        val id = crearUsuario(cuenta.copy(correo = correo))
-        darBienvenida(id, cuenta.nombreCompleto)
-        abrirSesion(id)
-        return null
-    }
-
-    suspend fun sincronizarCuenta(
-        nombre: String,
-        usuario: String,
-        correo: String,
-        fotoUri: String?
-    ) {
-        val email = correo.trim().lowercase()
-        if (email.isBlank()) return
-        val existente = usuarioDao.buscarPorCorreo(email)
+    /** Al iniciar sesión: busca (o crea) el perfil con ese correo y lo deja como sesión abierta. */
+    override suspend fun synchronizeAccount(user: AuthUser) {
+        val correo = user.email.trim().lowercase()
+        if (correo.isBlank()) return
+        val existente = usuarioDao.buscarPorCorreo(correo)
         val id = if (existente != null) {
-            if (fotoUri != null && existente.fotoUri == null) usuarioDao.actualizar(
-                existente.copy(
-                    fotoUri = fotoUri
-                )
-            )
+            if (user.photoUri != null && existente.fotoUri == null) {
+                usuarioDao.actualizar(existente.copy(fotoUri = user.photoUri))
+            }
             existente.id
         } else {
-            var nick =
-                Filtro.usuario(usuario).ifBlank { Filtro.usuario(email.substringBefore("@")) }
-                    .ifBlank { "usuario" }
-            if (usuarioDao.buscarPorUsuario(nick) != null) nick =
-                "$nick.${System.currentTimeMillis() % 10_000}"
-            val nuevoId = usuarioDao.insertar(
-                UsuarioEntity(
-                    nombreCompleto = nombre.trim(),
-                    usuario = nick,
-                    correo = email,
-                    genero = "",
-                    fechaNacimiento = LocalDate.now(),
-                    hashContrasena = "",
-                    sal = "",
-                    fotoUri = fotoUri
-                )
-            )
-            darBienvenida(nuevoId, nombre)
-            nuevoId
+            crearPerfil(user, correo)
         }
-        abrirSesion(id)
+        actualizarAjustes { it.copy(usuarioActivoId = id) }
     }
 
-    override suspend fun synchronizeAccount(user: AuthUser) {
-        sincronizarCuenta(user.fullName, user.nickname, user.email, user.photoUri)
-    }
+    override suspend fun closeSession() = actualizarAjustes { it.copy(usuarioActivoId = null) }
 
-    private suspend fun darBienvenida(usuarioId: Long, nombreCompleto: String) {
-        val nombre = nombreCompleto.trim().substringBefore(" ")
-        notificacionDao.insertar(
-            NotificacionEntity(
-                usuarioId = usuarioId,
-                tipo = TipoNotificacion.BIENVENIDA,
-                titulo = "¡Te damos la bienvenida a Coincide, $nombre!",
-                mensaje = "Completa tu perfil: añade tu foto, tu ciudad y tus intereses.",
-                fechaHora = LocalDateTime.now()
-            )
-        )
-    }
-
-    suspend fun iniciarSesion(correo: String, contrasena: String): String? {
-        val usuario = usuarioDao.buscarPorCorreo(correo.trim().lowercase())
-            ?: return "No hay ninguna cuenta con ese correo."
-        val correcta = withContext(Dispatchers.Default) {
-            Contrasenas.coincide(contrasena, usuario.sal, usuario.hashContrasena)
-        }
-        if (!correcta) return "La contraseña no es correcta."
-        abrirSesion(usuario.id)
-        return null
-    }
-
-    suspend fun cerrarSesion() = actualizarAjustes { it.copy(usuarioActivoId = null) }
-
-    override suspend fun closeSession() = cerrarSesion()
-
-    private suspend fun abrirSesion(id: Long) = actualizarAjustes { it.copy(usuarioActivoId = id) }
-
-    private suspend fun crearUsuario(cuenta: NuevaCuenta): Long {
-        val sal = Contrasenas.nuevaSal()
-        val huella = withContext(Dispatchers.Default) { Contrasenas.huella(cuenta.contrasena, sal) }
-        return usuarioDao.insertar(
-            UsuarioEntity(
-                nombreCompleto = cuenta.nombreCompleto.trim(),
-                usuario = cuenta.usuario,
-                correo = cuenta.correo,
-                genero = cuenta.genero.trim(),
-                fechaNacimiento = cuenta.fechaNacimiento,
-                hashContrasena = huella,
-                sal = sal
-            )
-        )
-    }
-
-    suspend fun guardarPerfil(perfil: UserProfile): String? {
+    override suspend fun guardarPerfil(perfil: UserProfile): String? {
         val id = ajustesDao.obtener()?.usuarioActivoId ?: return "Inicia sesión de nuevo."
         val actual = usuarioDao.obtener(id) ?: return "No se encontró tu cuenta."
         val correo = perfil.email.trim().lowercase()
@@ -175,36 +74,47 @@ class CoincideRepositorio(private val db: AppDatabase) : SessionRepository {
         return null
     }
 
-    suspend fun marcarNotificacionLeida(id: Long) = notificacionDao.marcarLeida(id)
+    override suspend fun cambiarModoOscuro(activado: Boolean) = actualizarAjustes { it.copy(modoOscuro = activado) }
 
-    suspend fun marcarTodasLeidas() {
-        val id = ajustesDao.obtener()?.usuarioActivoId ?: return
-        notificacionDao.marcarTodasLeidas(id)
+    /** Se llama al abrir la app: deja lista la fila de ajustes y quita el perfil de ejemplo de versiones anteriores. */
+    suspend fun prepararBaseDeDatos() {
+        ajustesDao.insertarSiNoExiste(AjustesEntity())
+        usuarioDao.eliminarPerfilDeEjemplo(CORREO_PERFIL_DE_EJEMPLO)
     }
 
-    suspend fun responderSolicitudAmistad(notificacionId: Long, aceptar: Boolean) {
-        db.withTransaction {
-            val notificacion = notificacionDao.obtener(notificacionId) ?: return@withTransaction
-            if (notificacion.estado != EstadoSolicitud.PENDIENTE) return@withTransaction
-            notificacionDao.cambiarEstado(
-                notificacionId,
-                if (aceptar) EstadoSolicitud.ACEPTADA else EstadoSolicitud.RECHAZADA
+    private suspend fun crearPerfil(user: AuthUser, correo: String): Long {
+        var usuario = Filtro.usuario(user.nickname)
+            .ifBlank { Filtro.usuario(correo.substringBefore("@")) }
+            .ifBlank { "usuario" }
+        if (usuarioDao.buscarPorUsuario(usuario) != null) usuario = "$usuario.${System.currentTimeMillis() % 10_000}"
+        val id = usuarioDao.insertar(
+            UsuarioEntity(
+                nombreCompleto = user.fullName.trim(),
+                usuario = usuario,
+                correo = correo,
+                genero = user.gender,
+                fechaNacimiento = LocalDate.now(),
+                hashContrasena = "",
+                sal = "",
+                fotoUri = user.photoUri
             )
-            val usuario = usuarioDao.obtener(notificacion.usuarioId) ?: return@withTransaction
-            usuarioDao.actualizar(
-                usuario.copy(
-                    amigos = usuario.amigos + if (aceptar) 1 else 0,
-                    solicitudesPendientes = (usuario.solicitudesPendientes - 1).coerceAtLeast(0)
-                )
-            )
-        }
+        )
+        darBienvenida(id, user.fullName)
+        return id
     }
 
-    suspend fun cambiarModoOscuro(activado: Boolean) =
-        actualizarAjustes { it.copy(modoOscuro = activado) }
-
-    suspend fun cambiarBiometria(activada: Boolean) =
-        actualizarAjustes { it.copy(biometria = activada) }
+    private suspend fun darBienvenida(perfilId: Long, nombreCompleto: String) {
+        val nombre = nombreCompleto.trim().substringBefore(" ")
+        notificacionDao.insertar(
+            NotificacionEntity(
+                usuarioId = perfilId,
+                tipo = TipoNotificacion.BIENVENIDA,
+                titulo = "¡Te damos la bienvenida a Coincide, $nombre!",
+                mensaje = "Completa tu perfil: añade tu foto, tu ciudad y tus intereses.",
+                fechaHora = LocalDateTime.now()
+            )
+        )
+    }
 
     private suspend fun actualizarAjustes(cambio: (AjustesEntity) -> AjustesEntity) {
         db.withTransaction {
@@ -213,16 +123,7 @@ class CoincideRepositorio(private val db: AppDatabase) : SessionRepository {
         }
     }
 
-    suspend fun prepararDatosIniciales() {
-        ajustesDao.insertarSiNoExiste(AjustesEntity())
+    private companion object {
+        const val CORREO_PERFIL_DE_EJEMPLO = "lucia.martin@correo.com"
     }
-
-
-    private fun PastActivityRow.aPasada() = PastActivity(
-        date = Instant.ofEpochMilli(dateTimeMillis).atZone(ZoneId.systemDefault()).toLocalDate(),
-        title = title,
-        category = category,
-        organized = isOrganizer,
-        people = parseConfirmedParticipants(confirmed).filter { it != userName.trim() }
-    )
 }

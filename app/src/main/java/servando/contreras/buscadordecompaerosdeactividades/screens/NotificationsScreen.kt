@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Star
@@ -27,25 +28,54 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import servando.contreras.buscadordecompaerosdeactividades.R
 import servando.contreras.buscadordecompaerosdeactividades.components.CategoryChip
 import servando.contreras.buscadordecompaerosdeactividades.components.PlanningColors
 import servando.contreras.buscadordecompaerosdeactividades.components.ProfileAvatar
-import servando.contreras.buscadordecompaerosdeactividades.domain.model.EstadoSolicitud
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.Notificacion
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.TipoNotificacion
 import servando.contreras.buscadordecompaerosdeactividades.data.initialsOf
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.BuscadorDeCompañerosDeActividadesTheme
 import servando.contreras.buscadordecompaerosdeactividades.utilities.grupoDeFecha
 import servando.contreras.buscadordecompaerosdeactividades.utilities.tiempoRelativo
+import servando.contreras.buscadordecompaerosdeactividades.viewmodel.NotificacionesViewModel
 import java.time.LocalDateTime
+
+/** Conecta el NotificacionesViewModel con la pantalla y decide qué se abre al tocar cada aviso. */
+@Composable
+fun NotificationsRoute(
+    onOpenRequests: () -> Unit,
+    onOpenActivity: (Int) -> Unit,
+    onOpenStatistics: () -> Unit,
+    onOpenSettings: () -> Unit,
+    viewModel: NotificacionesViewModel = viewModel(factory = NotificacionesViewModel.Factory)
+) {
+    val notificaciones by viewModel.notificaciones.collectAsStateWithLifecycle()
+    val noLeidas by viewModel.noLeidas.collectAsStateWithLifecycle()
+    NotificationsScreen(
+        notificaciones = notificaciones ?: return,
+        noLeidas = noLeidas,
+        onOpen = { notificacion ->
+            viewModel.marcarLeida(notificacion)
+            val actividad = notificacion.actividadId
+            when {
+                notificacion.tipo == TipoNotificacion.PARTICIPACION -> onOpenRequests()
+                actividad != null -> onOpenActivity(actividad)
+                notificacion.tipo == TipoNotificacion.ESTADISTICAS -> onOpenStatistics()
+                notificacion.tipo == TipoNotificacion.BIENVENIDA -> onOpenSettings()
+            }
+        },
+        onMarkAllRead = viewModel::marcarTodasLeidas
+    )
+}
 
 @Composable
 fun NotificationsScreen(
     notificaciones: List<Notificacion>,
     noLeidas: Int,
     onOpen: (Notificacion) -> Unit,
-    onRespond: (id: Long, aceptar: Boolean) -> Unit,
     onMarkAllRead: () -> Unit
 ) {
     var soloSinLeer by rememberSaveable { mutableStateOf(false) }
@@ -96,8 +126,8 @@ fun NotificationsScreen(
                                 fontSize = 18.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink
                             )
                         }
-                        items(delGrupo, key = { it.id }) { notificacion ->
-                            NotificationCard(notificacion, onClick = { onOpen(notificacion) }, onRespond = onRespond)
+                        items(delGrupo, key = { it.clave }) { notificacion ->
+                            NotificationCard(notificacion, onClick = { onOpen(notificacion) })
                         }
                     }
                 }
@@ -107,7 +137,7 @@ fun NotificationsScreen(
 }
 
 @Composable
-private fun NotificationCard(notificacion: Notificacion, onClick: () -> Unit, onRespond: (Long, Boolean) -> Unit) {
+private fun NotificationCard(notificacion: Notificacion, onClick: () -> Unit) {
     val noLeida = !notificacion.leida
     Surface(
         onClick = onClick,
@@ -135,30 +165,8 @@ private fun NotificationCard(notificacion: Notificacion, onClick: () -> Unit, on
                 Text(notificacion.mensaje, fontSize = 15.sp, lineHeight = 20.sp, color = PlanningColors.muted)
                 Text(tiempoRelativo(notificacion.fechaHora), fontSize = 14.sp, color = PlanningColors.muted)
 
-                when {
-                    notificacion.tipo == TipoNotificacion.AMISTAD && notificacion.estado == EstadoSolicitud.PENDIENTE -> {
-                        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = { onRespond(notificacion.id, true) },
-                                modifier = Modifier.weight(1f).height(42.dp),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = PlanningColors.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
-                            ) { Text("Aceptar", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
-                            OutlinedButton(
-                                onClick = { onRespond(notificacion.id, false) },
-                                modifier = Modifier.weight(1f).height(42.dp),
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, PlanningColors.border),
-                                colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = PlanningColors.teal)
-                            ) { Text("Rechazar", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
-                        }
-                    }
-                    notificacion.estado == EstadoSolicitud.ACEPTADA ->
-                        Text("Ahora son amigos", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = PlanningColors.teal)
-                    notificacion.estado == EstadoSolicitud.RECHAZADA ->
-                        Text("Solicitud rechazada", fontSize = 15.sp, color = PlanningColors.muted)
-                    notificacion.tipo == TipoNotificacion.PARTICIPACION ->
-                        Text("Revisar solicitud ›", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = PlanningColors.teal)
+                accionDe(notificacion.tipo)?.let { accion ->
+                    Text(accion, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = PlanningColors.teal)
                 }
             }
             if (noLeida) {
@@ -168,8 +176,17 @@ private fun NotificationCard(notificacion: Notificacion, onClick: () -> Unit, on
     }
 }
 
+private fun accionDe(tipo: TipoNotificacion): String? = when (tipo) {
+    TipoNotificacion.PARTICIPACION -> "Revisar solicitudes ›"
+    TipoNotificacion.RESPUESTA, TipoNotificacion.RECORDATORIO -> "Ver actividad ›"
+    TipoNotificacion.BIENVENIDA -> "Completar perfil ›"
+    TipoNotificacion.ESTADISTICAS -> "Ver estadísticas ›"
+    TipoNotificacion.AMISTAD -> null
+}
+
 @Composable
 private fun iconoDe(tipo: TipoNotificacion): Painter = when (tipo) {
+    TipoNotificacion.RESPUESTA -> rememberVectorPainter(Icons.Outlined.CheckCircle)
     TipoNotificacion.RECORDATORIO -> rememberVectorPainter(Icons.Outlined.DateRange)
     TipoNotificacion.ESTADISTICAS -> painterResource(R.drawable.stats_trending_up)
     TipoNotificacion.BIENVENIDA -> rememberVectorPainter(Icons.Outlined.Star)
@@ -191,7 +208,7 @@ private fun EmptyNotifications(soloSinLeer: Boolean, modifier: Modifier) {
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "Aquí verás solicitudes de amistad, quién quiere unirse a tus planes y recordatorios.",
+            "Aquí verás quién quiere unirse a tus planes, las respuestas a tus solicitudes y recordatorios.",
             fontSize = 16.sp, lineHeight = 22.sp, color = PlanningColors.muted, textAlign = TextAlign.Center
         )
     }
@@ -202,14 +219,14 @@ private fun EmptyNotifications(soloSinLeer: Boolean, modifier: Modifier) {
 private fun NotificationsScreenPreview() {
     val ahora = LocalDateTime.now()
     val ejemplo = listOf(
-        Notificacion(1, TipoNotificacion.AMISTAD, "Carla Núñez te envió una solicitud de amistad",
-            "Coincidieron en «Dibuja, charla, repite».", ahora.minusMinutes(10), false, "Carla Núñez", EstadoSolicitud.PENDIENTE),
-        Notificacion(2, TipoNotificacion.PARTICIPACION, "Elena Torres quiere unirse a tu plan",
-            "«Una vuelta al Retiro, sin prisa»", ahora.minusMinutes(15), false, "Elena Torres"),
-        Notificacion(3, TipoNotificacion.RECORDATORIO, "Tu próximo plan: Café, apuntes y foco",
-            "Sáb. 17 oct. · 16:30", ahora.minusDays(1), true)
+        Notificacion("solicitud-1", TipoNotificacion.PARTICIPACION, "Elena Torres quiere unirse a tu plan",
+            "«Una vuelta al Retiro, sin prisa» · Sáb 24 oct · 10:00", ahora.minusMinutes(15), false, "Elena Torres", 1),
+        Notificacion("respuesta-2-aceptada", TipoNotificacion.RESPUESTA, "¡Ya estás dentro de «Club de lectura»!",
+            "Organiza Laura Gil · Mañana · 18:00", ahora.minusHours(2), false, "Laura Gil", 2),
+        Notificacion("recordatorio-3", TipoNotificacion.RECORDATORIO, "Tu próximo plan: Café, apuntes y foco",
+            "Mañana · 16:30 · Café La Bicicleta", ahora.minusDays(1), true, actividadId = 3)
     )
     BuscadorDeCompañerosDeActividadesTheme(darkTheme = false) {
-        NotificationsScreen(ejemplo, noLeidas = 2, onOpen = {}, onRespond = { _, _ -> }, onMarkAllRead = {})
+        NotificationsScreen(ejemplo, noLeidas = 2, onOpen = {}, onMarkAllRead = {})
     }
 }

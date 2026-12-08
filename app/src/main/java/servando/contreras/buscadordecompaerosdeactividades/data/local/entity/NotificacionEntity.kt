@@ -33,13 +33,13 @@ data class NotificacionEntity(
     val estado: EstadoSolicitud? = null
 )
 
+/** Los avisos guardados en la base llevan la clave "bd-<id>". */
 fun NotificacionEntity.aDominio() = Notificacion(
-    id = id,
+    clave = "bd-$id",
     tipo = tipo,
     titulo = titulo,
     mensaje = mensaje,
     fechaHora = fechaHora,
     leida = leida,
-    persona = persona,
-    estado = estado
+    persona = persona
 )

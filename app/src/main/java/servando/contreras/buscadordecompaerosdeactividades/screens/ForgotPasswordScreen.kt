@@ -27,14 +27,12 @@ import servando.contreras.buscadordecompaerosdeactividades.utilities.Validar
 fun ForgotPasswordScreen(
     onBack: () -> Unit,
     error: String? = null,
-    onSend: (email: String, newPassword: String) -> Unit
+    onSend: (email: String) -> Unit
 ) {
     var email by remember { mutableStateOf("") }
-    var newPassword by remember { mutableStateOf("") }
     var showErrors by remember { mutableStateOf(false) }
 
     val emailError = Validar.correo(email)
-    val passwordError = Validar.contrasenaNueva(newPassword)
 
     Column(
         modifier = Modifier
@@ -54,7 +52,7 @@ fun ForgotPasswordScreen(
         Text("¿Olvidaste tu contraseña?", fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
         Spacer(Modifier.height(8.dp))
         Text(
-            "No pasa nada. Escribe tu correo y la nueva contraseña que quieres usar.",
+            "No pasa nada. Escribe tu correo y te enviaremos un enlace para crear una nueva contraseña.",
             fontSize = 15.sp, color = CoincideHint
         )
         Spacer(Modifier.height(16.dp))
@@ -68,24 +66,14 @@ fun ForgotPasswordScreen(
             isError = showErrors && emailError != null,
             helper = if (showErrors) emailError else null
         )
-        Spacer(Modifier.height(12.dp))
-        CoincideTextField(
-            label = "Nueva contraseña",
-            value = newPassword,
-            onValueChange = { newPassword = Filtro.contrasena(it) },
-            placeholder = "Crea una contraseña",
-            isPassword = true,
-            isError = showErrors && passwordError != null,
-            helper = if (showErrors) passwordError else null
-        )
         if (error != null) {
             Spacer(Modifier.height(10.dp))
             Text(error, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.error)
         }
         Spacer(Modifier.height(20.dp))
-        PrimaryButton("Cambiar contraseña", onClick = {
+        PrimaryButton("Enviar enlace", onClick = {
             showErrors = true
-            if (emailError == null && passwordError == null) onSend(email.trim(), newPassword)
+            if (emailError == null) onSend(email.trim())
         })
         Spacer(Modifier.height(12.dp))
         OutlineButton("Volver a iniciar sesión", onClick = onBack)

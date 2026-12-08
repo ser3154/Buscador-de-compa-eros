@@ -1,34 +1,70 @@
 package servando.contreras.buscadordecompaerosdeactividades.viewmodel
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import servando.contreras.buscadordecompaerosdeactividades.CoincideApp
-import servando.contreras.buscadordecompaerosdeactividades.data.PastActivity
-import servando.contreras.buscadordecompaerosdeactividades.data.between
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.PastActivity
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.UpcomingActivity
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.UserProfile
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.between
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.MisActividadesRepository
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.PerfilRepository
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.SessionRepository
 import java.time.LocalDate
 
-class PerfilViewModel(application: Application) : AndroidViewModel(application) {
+data class PerfilUiState(
+    val perfil: UserProfile,
+    /** Planes de los últimos 3 meses, del más reciente al más viejo. */
+    val historialReciente: List<PastActivity>,
+    val proximas: List<UpcomingActivity>,
+    /** Personas con las que coincidiste, de la más frecuente a la menos. */
+    val personas: List<String>
+)
 
-    private val repositorio = getApplication<CoincideApp>().repositorio
+class PerfilViewModel(
+    perfilRepository: PerfilRepository,
+    misActividades: MisActividadesRepository,
+    private val sesion: SessionRepository
+) : ViewModel() {
 
-    val perfil: StateFlow<UserProfile?> = repositorio.perfil
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    val historialReciente: StateFlow<List<PastActivity>> = repositorio.historial
-        .map { actividades ->
+    val uiState: StateFlow<PerfilUiState?> = combine(
+        perfilRepository.perfil, misActividades.historial, misActividades.proximas
+    ) { perfil, historial, proximas ->
+        perfil?.let {
             val hoy = LocalDate.now()
-            actividades.between(hoy.minusMonths(3).plusDays(1), hoy)
+            PerfilUiState(
+                perfil = it,
+                historialReciente = historial.between(hoy.minusMonths(3).plusDays(1), hoy),
+                proximas = proximas,
+                personas = historial.flatMap { plan -> plan.people }
+                    .groupingBy { nombre -> nombre }.eachCount()
+                    .entries.sortedByDescending { entrada -> entrada.value }
+                    .map { entrada -> entrada.key }
+            )
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun guardarPerfil(perfil: UserProfile, alTerminar: (String?) -> Unit) {
-        viewModelScope.launch { alTerminar(repositorio.guardarPerfil(perfil)) }
+    fun cerrarSesion(alTerminar: () -> Unit) {
+        viewModelScope.launch {
+            sesion.closeSession()
+            alTerminar()
+        }
+    }
+
+    companion object {
+        val Factory = viewModelFactory {
+            initializer {
+                val app = this[APPLICATION_KEY] as CoincideApp
+                PerfilViewModel(app.perfilRepository, app.misActividadesRepository, app.sessionRepository)
+            }
+        }
     }
 }

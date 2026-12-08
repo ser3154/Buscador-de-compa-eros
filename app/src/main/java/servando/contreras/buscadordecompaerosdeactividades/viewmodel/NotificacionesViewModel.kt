@@ -1,34 +1,40 @@
 package servando.contreras.buscadordecompaerosdeactividades.viewmodel
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import servando.contreras.buscadordecompaerosdeactividades.CoincideApp
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.Notificacion
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.NotificacionesRepository
 
-class NotificacionesViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val repositorio = getApplication<CoincideApp>().repositorio
+class NotificacionesViewModel(private val repositorio: NotificacionesRepository) : ViewModel() {
 
     val notificaciones: StateFlow<List<Notificacion>?> = repositorio.notificaciones
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val noLeidas: StateFlow<Int> = repositorio.notificacionesNoLeidas
+    val noLeidas: StateFlow<Int> = repositorio.noLeidas
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
-    fun marcarLeida(id: Long) {
-        viewModelScope.launch { repositorio.marcarNotificacionLeida(id) }
+    fun marcarLeida(notificacion: Notificacion) {
+        viewModelScope.launch { repositorio.marcarLeida(notificacion) }
     }
 
     fun marcarTodasLeidas() {
         viewModelScope.launch { repositorio.marcarTodasLeidas() }
     }
 
-    fun responderAmistad(id: Long, aceptar: Boolean) {
-        viewModelScope.launch { repositorio.responderSolicitudAmistad(id, aceptar) }
+    companion object {
+        val Factory = viewModelFactory {
+            initializer {
+                val app = this[APPLICATION_KEY] as CoincideApp
+                NotificacionesViewModel(app.notificacionesRepository)
+            }
+        }
     }
 }

@@ -34,9 +34,7 @@ fun UsuarioEntity.aDominio() = UserProfile(
     city = ciudad,
     bio = biografia,
     photoUri = fotoUri,
-    interests = intereses,
-    friends = amigos,
-    pendingFriendRequests = solicitudesPendientes
+    interests = intereses
 )
 
 fun UsuarioEntity.conPerfil(perfil: UserProfile) = copy(

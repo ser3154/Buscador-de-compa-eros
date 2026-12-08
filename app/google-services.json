@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "129394100929",
+    "project_id": "buscadordecom",
+    "storage_bucket": "buscadordecom.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:129394100929:android:63a5d4279c411a8afa2240",
+        "android_client_info": {
+          "package_name": "servando.contreras.buscadordecompaerosdeactividades"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCfjCdi3NnM3Mc173rr6DJor6IIJsprF3s"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

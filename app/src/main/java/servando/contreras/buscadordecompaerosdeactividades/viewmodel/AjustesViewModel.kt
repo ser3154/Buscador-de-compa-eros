@@ -1,27 +1,29 @@
 package servando.contreras.buscadordecompaerosdeactividades.viewmodel
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import servando.contreras.buscadordecompaerosdeactividades.CoincideApp
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.Ajustes
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.AjustesRepository
 
-class AjustesViewModel(application: Application) : AndroidViewModel(application) {
+/** Lo usa MainActivity para saber si pinta la app en modo oscuro. */
+class AjustesViewModel(ajustesRepository: AjustesRepository) : ViewModel() {
 
-    private val repositorio = getApplication<CoincideApp>().repositorio
-
-    val ajustes: StateFlow<Ajustes?> = repositorio.ajustes
+    val ajustes: StateFlow<Ajustes?> = ajustesRepository.ajustes
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    fun cambiarModoOscuro(activado: Boolean) {
-        viewModelScope.launch { repositorio.cambiarModoOscuro(activado) }
-    }
-
-    fun cambiarBiometria(activada: Boolean) {
-        viewModelScope.launch { repositorio.cambiarBiometria(activada) }
+    companion object {
+        val Factory = viewModelFactory {
+            initializer {
+                val app = this[APPLICATION_KEY] as CoincideApp
+                AjustesViewModel(app.ajustesRepository)
+            }
+        }
     }
 }

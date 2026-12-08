@@ -7,6 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.ActividadDao
 import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.AjustesDao
 import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.NotificacionDao
 import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.ParticipationRequestDao
@@ -31,7 +32,7 @@ import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.Activi
         AjustesEntity::class,
         NotificacionEntity::class
     ],
-    version = 6,
+    version = 8,
     exportSchema = false
 )
 @TypeConverters(Convertidores::class)
@@ -42,6 +43,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun usuarioDao(): UsuarioDao
     abstract fun ajustesDao(): AjustesDao
     abstract fun notificacionDao(): NotificacionDao
+    /** Mis planes (próximos e historial) leídos de activities + participation_requests. No agrega tablas. */
+    abstract fun actividadDao(): ActividadDao
 
     companion object {
         @Volatile

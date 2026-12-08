@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.ActivityEntity
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.ActivityParticipation
@@ -46,6 +47,21 @@ interface ActivityDao {
 
     @Query("SELECT COUNT(*) FROM activities")
     suspend fun count(): Int
+
+    @Query("SELECT * FROM activities WHERE id = :id")
+    suspend fun findById(id: Int): ActivityEntity?
+
+    @Query("SELECT * FROM activities WHERE remoteId = :remoteId LIMIT 1")
+    suspend fun findByRemoteId(remoteId: String): ActivityEntity?
+
+    @Query("SELECT remoteId FROM activities WHERE remoteId IS NOT NULL")
+    suspend fun remoteIds(): List<String>
+
+    @Query("DELETE FROM activities WHERE remoteId = :remoteId")
+    suspend fun deleteByRemoteId(remoteId: String)
+
+    @Update
+    suspend fun update(activity: ActivityEntity)
 
     @Insert
     suspend fun insert(activity: ActivityEntity): Long
