@@ -23,7 +23,8 @@ data class UpcomingActivity(
     val organizerName: String,
     val occupiedSpots: Int,
     val maxParticipants: Int,
-    val status: UpcomingStatus
+    val status: UpcomingStatus,
+    val meetingPoint: MeetingPoint? = null
 )
 
 enum class UpcomingStatus(val label: String) {

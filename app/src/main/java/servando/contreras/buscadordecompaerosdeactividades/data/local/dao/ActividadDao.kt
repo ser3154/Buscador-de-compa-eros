@@ -1,5 +1,7 @@
 package servando.contreras.buscadordecompaerosdeactividades.data.local.dao
 
+import androidx.room.Embedded
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.MeetingPoint
 import androidx.room.Dao
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
@@ -11,6 +13,7 @@ data class MiActividadFila(
     val categoria: String,
     val fechaMillis: Long,
     val lugar: String,
+    @Embedded val meetingPoint: MeetingPoint?,
     val organizador: String,
     val cupo: Int,
     val confirmados: String,
@@ -25,7 +28,7 @@ interface ActividadDao {
     @Query(
         """
         SELECT a.id AS actividadId, a.title AS titulo, a.category AS categoria,
-               a.dateTimeMillis AS fechaMillis, a.place AS lugar, a.organizerName AS organizador,
+               a.dateTimeMillis AS fechaMillis, a.place AS lugar, a.latitude, a.longitude, a.organizerName AS organizador,
                a.maxParticipants AS cupo, a.confirmed AS confirmados,
                CASE WHEN a.creatorId = :usuarioId THEN 'ORGANIZER' ELSE pr.status END AS estado
         FROM activities a

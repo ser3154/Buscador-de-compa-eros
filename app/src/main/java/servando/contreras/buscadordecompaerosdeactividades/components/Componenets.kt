@@ -74,8 +74,9 @@ import servando.contreras.buscadordecompaerosdeactividades.ui.theme.CoincideTeal
 @Composable
 fun PrimaryButton (text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
                    containerColor: Color = CoincidePrimary, contentColor: Color = MaterialTheme.colorScheme.onPrimary,
-                   cornerRadius: androidx.compose.ui.unit.Dp = 10.dp){
+                   cornerRadius: androidx.compose.ui.unit.Dp = 10.dp, enabled: Boolean = true){
     Button(
+        enabled = enabled,
         onClick = onClick,
         modifier = modifier.fillMaxWidth().height(48.dp),
         shape = RoundedCornerShape(cornerRadius),

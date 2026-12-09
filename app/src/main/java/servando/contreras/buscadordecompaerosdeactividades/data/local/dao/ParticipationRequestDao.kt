@@ -1,5 +1,7 @@
 package servando.contreras.buscadordecompaerosdeactividades.data.local.dao
 
+import androidx.room.Embedded
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.MeetingPoint
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -27,6 +29,7 @@ data class CalendarActivityRow(
     val dateTimeMillis: Long,
     val place: String,
     val distance: String,
+    @Embedded val meetingPoint: MeetingPoint?,
     val isOrganizer: Boolean
 )
 
@@ -84,7 +87,7 @@ interface ParticipationRequestDao {
 
     @Query(
         """
-        SELECT id AS activityId, title, dateTimeMillis, place, distance,
+        SELECT id AS activityId, title, dateTimeMillis, place, distance, latitude, longitude,
                CASE WHEN creatorId = :userId THEN 1 ELSE 0 END AS isOrganizer
         FROM activities
         WHERE creatorId = :userId

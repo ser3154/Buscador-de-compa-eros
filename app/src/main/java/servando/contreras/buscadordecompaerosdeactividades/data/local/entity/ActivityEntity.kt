@@ -1,5 +1,6 @@
 package servando.contreras.buscadordecompaerosdeactividades.data.local.entity
 
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.MeetingPoint
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
@@ -32,7 +33,9 @@ data class ActivityEntity(
     @ColumnInfo(defaultValue = "1") val isPublic: Boolean = true,
     @ColumnInfo(defaultValue = "''") val priceRange: String = "",
     val imageUri: String? = null,
-    val remoteId: String? = null
+    val remoteId: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null
 )
 
 private val dateFormatter = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.forLanguageTag("es-ES"))
@@ -56,6 +59,7 @@ fun ActivityEntity.toItem(): ActivityItem {
         isPublic = isPublic,
         priceRange = priceRange.ifBlank { "Gratis" },
         participation = ParticipationState.valueOf(participation),
+        meetingPoint = if (latitude != null && longitude != null) MeetingPoint(latitude, longitude) else null,
         imageUri = imageUri
     )
 }

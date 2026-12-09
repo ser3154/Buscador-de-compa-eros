@@ -12,5 +12,6 @@ data class NewActivityData(
     val requiresApproval: Boolean,
     val isPublic: Boolean,
     val priceRange: String,
-    val imageUri: String? = null
+    val imageUri: String? = null,
+    val meetingPoint: MeetingPoint? = null
 )
