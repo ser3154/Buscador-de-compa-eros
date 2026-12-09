@@ -1,6 +1,7 @@
 package servando.contreras.buscadordecompaerosdeactividades.viewmodel
 
 import android.app.Application
+import kotlinx.coroutines.CancellationException
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,6 +26,13 @@ import servando.contreras.buscadordecompaerosdeactividades.domain.model.Particip
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationStatus
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.RequestFeedback
 import java.time.LocalDateTime
+
+sealed interface ActivityEditState {
+    data object Idle : ActivityEditState
+    data object Saving : ActivityEditState
+    data object Saved : ActivityEditState
+    data class Error(val message: String) : ActivityEditState
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ActivityViewModel(app: Application) : AndroidViewModel(app) {
@@ -87,8 +95,30 @@ class ActivityViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { activityRepository.leave(id, userId) }
     }
 
-    fun edit(id: Int, userId: Int, title: String, description: String, place: String) {
-        viewModelScope.launch { activityRepository.edit(id, userId, title, description, place) }
+    private val _editState = MutableStateFlow<ActivityEditState>(ActivityEditState.Idle)
+    val editState = _editState.asStateFlow()
+
+    fun resetEditState() {
+        if (_editState.value != ActivityEditState.Saving) _editState.value = ActivityEditState.Idle
+    }
+
+    fun edit(id: Int, userId: Int?, title: String, description: String, place: String) {
+        if (_editState.value == ActivityEditState.Saving) return
+        if (userId == null) {
+            _editState.value = ActivityEditState.Error("Inicia sesion para guardar los cambios.")
+            return
+        }
+        _editState.value = ActivityEditState.Saving
+        viewModelScope.launch {
+            _editState.value = try {
+                if (activityRepository.edit(id, userId, title, description, place)) ActivityEditState.Saved
+                else ActivityEditState.Error("La actividad ya no existe o ya no puedes editarla.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ActivityEditState.Error("No se pudo guardar en el dispositivo. Intentalo de nuevo.")
+            }
+        }
     }
 
     fun delete(id: Int, userId: Int, onDone: () -> Unit) {

@@ -1,5 +1,7 @@
 package servando.contreras.buscadordecompaerosdeactividades.data.repository
 
+import android.util.Log
+import kotlinx.coroutines.CancellationException
 import servando.contreras.buscadordecompaerosdeactividades.data.remote.FirestoreSync
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.NewActivityData
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationStatus
@@ -17,9 +19,16 @@ class SyncedActivityRepository(
         sync.publicarActividad(id)
     }
 
-    override suspend fun edit(activityId: Int, userId: Int, title: String, description: String, place: String) {
-        local.edit(activityId, userId, title, description, place)
-        sync.publicarActividad(activityId)
+    override suspend fun edit(activityId: Int, userId: Int, title: String, description: String, place: String): Boolean {
+        if (!local.edit(activityId, userId, title, description, place)) return false
+        try {
+            sync.publicarActividad(activityId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("SyncedActivityRepository", "Error al publicar la actividad ya guardada en Room", e)
+        }
+        return true
     }
 
     override suspend fun delete(activityId: Int, userId: Int) {
