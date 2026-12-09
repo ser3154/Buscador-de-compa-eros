@@ -46,11 +46,6 @@ fun ExploreScreen(
     var selectedCategory by remember { mutableStateOf("Todo") }
 
     val categories = ActivityCategories.filter
-    val filteredActivities = activities.filter { activity ->
-        (selectedCategory == "Todo" || activity.category == selectedCategory) &&
-            activity.title.contains(search.trim(), ignoreCase = true)
-    }
-
     Scaffold(
         containerColor = CoincideBackground,
         floatingActionButton = {
@@ -148,15 +143,26 @@ fun ExploreScreen(
 
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CategoryChip("A 5 km · GPS")
                 CategoryChip("17–18 oct.")
             }
 
             Spacer(Modifier.height(20.dp))
-            Text("Cerca de ti", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
+            val origin = currentPlanOrigin(activities.any { it.meetingPoint != null })
+            val filteredActivities = remember(activities, selectedCategory, search, origin) {
+                val from = origin
+                activities.filter { activity ->
+                    (selectedCategory == "Todo" || activity.category == selectedCategory) &&
+                        activity.title.contains(search.trim(), ignoreCase = true)
+                }.map { activity ->
+                    activity to distanceMeters(from, activity.meetingPoint)
+                }.sortedBy { it.second ?: Float.POSITIVE_INFINITY }
+            }
+
+            Text("Actividades", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
             Spacer(Modifier.height(2.dp))
             Text(
-                "${filteredActivities.size} ${if (filteredActivities.size == 1) "plan" else "planes"} · por cercanía",
+                "${filteredActivities.size} ${if (filteredActivities.size == 1) "plan" else "planes"}" +
+                    if (filteredActivities.any { it.second != null }) " · por distancia" else "",
                 fontSize = 14.sp,
                 color = CoincideHint
             )
@@ -165,8 +171,8 @@ fun ExploreScreen(
             if (filteredActivities.isEmpty()) {
                 Text("No encontramos actividades con esos filtros.", fontSize = 16.sp, color = CoincideHint)
             } else {
-                filteredActivities.forEach { activity ->
-                    ActivityCard(activity, onClick = { onActivityClick(activity.id) })
+                filteredActivities.forEach { (activity, meters) ->
+                    ActivityCard(activity, meters, onClick = { onActivityClick(activity.id) })
                     Spacer(Modifier.height(14.dp))
                 }
             }
@@ -177,7 +183,7 @@ fun ExploreScreen(
 }
 
 @Composable
-private fun ActivityCard(activity: ActivityItem, onClick: () -> Unit) {
+private fun ActivityCard(activity: ActivityItem, meters: Float?, onClick: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     val photo = rememberProfilePhoto(activity.imageUri, 600)
     Column(
@@ -214,7 +220,7 @@ private fun ActivityCard(activity: ActivityItem, onClick: () -> Unit) {
             Spacer(Modifier.height(4.dp))
             Text(activity.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CoincideDark)
             Spacer(Modifier.height(2.dp))
-            Text("${activity.place} · ${activity.distance}", fontSize = 14.sp, color = CoincideHint)
+            Text(placeWithDistance(activity.place, meters), fontSize = 14.sp, color = CoincideHint)
         }
     }
 }

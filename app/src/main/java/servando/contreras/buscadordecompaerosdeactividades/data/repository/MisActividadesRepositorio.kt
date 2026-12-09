@@ -64,6 +64,7 @@ class MisActividadesRepositorio(
                     category = fila.categoria,
                     dateTime = fechaDe(fila),
                     place = fila.lugar,
+                    meetingPoint = fila.meetingPoint,
                     organizerName = fila.organizador,
                     occupiedSpots = parseConfirmedParticipants(fila.confirmados).size,
                     maxParticipants = fila.cupo,

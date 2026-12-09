@@ -10,7 +10,8 @@ data class CalendarActivity(
     val dateTimeMillis: Long,
     val place: String,
     val distance: String,
-    val isOrganizer: Boolean
+    val isOrganizer: Boolean,
+    val meetingPoint: MeetingPoint? = null
 )
 
 data class ParticipationRequest(

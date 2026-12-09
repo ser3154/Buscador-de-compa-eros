@@ -462,14 +462,17 @@ private fun UpcomingTab(
             PlanningAction("Explorar actividades", onExplore, primary = true)
             PlanningAction("Crear actividad", onNewActivity, outlined = true)
         } else {
-            items.forEach { plan -> UpcomingCard(plan) { onOpen(plan.activityId) } }
+            val origin = currentPlanOrigin(items.any { it.meetingPoint != null })
+            items.forEach { plan ->
+                UpcomingCard(plan, distanceMeters(origin, plan.meetingPoint)) { onOpen(plan.activityId) }
+            }
         }
     }
 }
 
 
 @Composable
-private fun UpcomingCard(plan: UpcomingActivity, onClick: () -> Unit) {
+private fun UpcomingCard(plan: UpcomingActivity, meters: Float?, onClick: () -> Unit) {
     val context = LocalContext.current
     val date = fechaCorta(plan.dateTime)
     Surface(
@@ -495,7 +498,7 @@ private fun UpcomingCard(plan: UpcomingActivity, onClick: () -> Unit) {
             Spacer(Modifier.height(4.dp))
             Text(date, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = PlanningColors.teal)
             Text(plan.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = PlanningColors.ink)
-            Text(plan.place, fontSize = 15.sp, color = PlanningColors.muted)
+            Text(placeWithDistance(plan.place, meters), fontSize = 15.sp, color = PlanningColors.muted)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StatusChip(plan.status)
                 Spacer(Modifier.weight(1f))

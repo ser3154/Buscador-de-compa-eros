@@ -123,8 +123,8 @@ fun ActivityDetailRoute(
         onBack = onBack,
         onJoin = { usuario?.let { activityViewModel.join(activityId, it.id, it.fullName) } },
         onLeave = { usuario?.let { activityViewModel.leave(activityId, it.id) } },
-        onEdit = { title, description, place ->
-            activityViewModel.edit(activityId, usuario?.id, title, description, place)
+        onEdit = { title, description, place, point ->
+            activityViewModel.edit(activityId, usuario?.id, title, description, place, point)
         },
         onDelete = { usuario?.let { activityViewModel.delete(activityId, it.id, onDeleted) } }
     )

@@ -1,5 +1,6 @@
 package servando.contreras.buscadordecompaerosdeactividades.data.remote
 
+import com.google.firebase.firestore.GeoPoint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -102,6 +103,7 @@ class FirestoreSync(
             val organizador = d.getString("organizerName").orEmpty()
             val creadorId = creadorCorreo?.let { asegurarUsuario(it, organizador) }
             val existente = activityDao.findByRemoteId(d.id)
+            val point = d.get("meetingPoint") as? GeoPoint
             val entidad = ActivityEntity(
                 id = existente?.id ?: 0,
                 title = d.getString("title").orEmpty(),
@@ -109,6 +111,8 @@ class FirestoreSync(
                 description = d.getString("description").orEmpty(),
                 dateTimeMillis = d.getLong("dateTimeMillis") ?: 0L,
                 place = d.getString("place").orEmpty(),
+                latitude = point?.latitude,
+                longitude = point?.longitude,
                 distance = d.getString("distance") ?: "Cerca de ti",
                 organizerName = organizador,
                 maxParticipants = d.getLong("maxParticipants")?.toInt() ?: 8,
@@ -189,7 +193,8 @@ class FirestoreSync(
         val a = activityDao.findById(localId) ?: return
         val remoteId = a.remoteId ?: return
         val creador = a.creatorId?.let { userDao.findById(it) }?.email ?: return
-        val datos = mutableMapOf<String, Any>(
+        val datos = mutableMapOf<String, Any?>(
+            "meetingPoint" to if (a.latitude != null && a.longitude != null) GeoPoint(a.latitude, a.longitude) else null,
             "title" to a.title,
             "category" to a.category,
             "description" to a.description,
