@@ -171,8 +171,9 @@ fun SettingsScreen(
             CoincideTextField(
                 "Ciudad", city, { city = Filtro.lugar(it, 50) }, "Madrid, España",
                 isError = showErrors && cityError != null,
-                helper = if (showErrors) cityError else null
+                helper = if (showErrors && cityError != null) cityError else "Esta ciudad se muestra en tu perfil público."
             )
+            ProfileCityPicker { city = Filtro.lugar(it, 50) }
             CoincideTextArea(
                 "Biografía o descripción", bio, { bio = Filtro.textoLibre(it, 150) },
                 helper = "Cuenta qué planes te gustan. ${bio.length}/150"

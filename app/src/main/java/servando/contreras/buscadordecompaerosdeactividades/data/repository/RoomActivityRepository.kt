@@ -73,44 +73,16 @@ class RoomActivityRepository(private val database: AppDatabase) : ActivityReposi
 
 
     override suspend fun join(activityId: Int, userId: Int, userName: String) {
-        database.withTransaction {
-            val activity = requestDao.findActivityById(activityId) ?: return@withTransaction
-            if (activity.creatorId == userId) return@withTransaction
-            if (activity.dateTimeMillis <= System.currentTimeMillis()) return@withTransaction
-            val confirmed = parseConfirmedParticipants(activity.confirmed)
-            if (confirmed.size >= activity.maxParticipants) return@withTransaction
-            val existing = requestDao.findByActivityAndRequester(activityId, userId)
-            if (existing != null) {
-                if (existing.status != ParticipationStatus.REJECTED.name) return@withTransaction
-                requestDao.deleteRequest(existing.id)
-            }
-            val status = if (activity.requiresApproval) ParticipationStatus.PENDING else ParticipationStatus.ACCEPTED
-            requestDao.insertIgnore(
-                ParticipationRequestEntity(
-                    activityId = activityId,
-                    requesterId = userId,
-                    status = status.name
-                )
-            )
-            if (status == ParticipationStatus.ACCEPTED) {
-                requestDao.updateActivityConfirmed(activityId, (confirmed + userName.trim()).joinToString("|"))
-            }
-        }
+        requestDao.admitOrRequest(
+            activityId = activityId,
+            requesterId = userId,
+            fallbackName = userName,
+            allowRetryAfterRejection = true
+        )
     }
 
     override suspend fun leave(activityId: Int, userId: Int) {
-        database.withTransaction {
-            val request = requestDao.findByActivityAndRequester(activityId, userId) ?: return@withTransaction
-            if (request.status == ParticipationStatus.ACCEPTED.name) {
-                val activity = requestDao.findActivityById(activityId) ?: return@withTransaction
-                val names = parseConfirmedParticipants(activity.confirmed).toMutableList()
-                val name = requestDao.findUserName(userId)?.trim()
-                val index = names.indexOfLast { it == name }
-                if (index >= 0) names.removeAt(index)
-                requestDao.updateActivityConfirmed(activityId, names.joinToString("|"))
-            }
-            requestDao.deleteRequest(request.id)
-        }
+        requestDao.leaveActivity(activityId, userId)
     }
 
     override suspend fun edit(activityId: Int, userId: Int, title: String, description: String, place: String, meetingPoint: MeetingPoint?): Boolean {
@@ -153,13 +125,17 @@ class RoomActivityRepository(private val database: AppDatabase) : ActivityReposi
     }
 
     override suspend fun requestParticipation(activityId: Int, requesterId: Int): RequestFeedback =
-        requestDao.requestParticipation(activityId, requesterId)
+        requestDao.admitOrRequest(activityId, requesterId, allowRetryAfterRejection = false)
 
     override suspend fun updateRequestStatus(
         requestId: Int,
         organizerId: Int,
         status: ParticipationStatus
     ): RequestFeedback = requestDao.changeStatus(requestId, organizerId, status)
+
+    suspend fun revertAcceptedTo(activityId: Int, requesterId: Int, fallbackStatus: ParticipationStatus?) {
+        requestDao.revertAcceptedTo(activityId, requesterId, fallbackStatus)
+    }
 
     private fun CalendarActivityRow.toDomain() = CalendarActivity(
         activityId = activityId,
@@ -184,7 +160,7 @@ class RoomActivityRepository(private val database: AppDatabase) : ActivityReposi
         maxParticipants = maxParticipants,
         requesterName = fullName,
         requesterNickname = nickname,
-        status = status
+        status = ParticipationStatus.fromStored(status)
     )
 
     private fun AvailableActivityRow.toDomain() = AvailableActivity(
@@ -196,6 +172,7 @@ class RoomActivityRepository(private val database: AppDatabase) : ActivityReposi
         distance = distance,
         organizerName = organizerName,
         occupiedSpots = parseConfirmedParticipants(confirmed).size,
-        maxParticipants = maxParticipants
+        maxParticipants = maxParticipants,
+        requiresApproval = requiresApproval
     )
 }

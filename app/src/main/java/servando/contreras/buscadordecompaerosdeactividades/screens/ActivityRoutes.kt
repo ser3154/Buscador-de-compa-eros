@@ -7,11 +7,14 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import servando.contreras.buscadordecompaerosdeactividades.viewmodel.ActivityViewModel
+import servando.contreras.buscadordecompaerosdeactividades.viewmodel.CalendarUiState
+import servando.contreras.buscadordecompaerosdeactividades.viewmodel.CalendarViewModel
+import servando.contreras.buscadordecompaerosdeactividades.viewmodel.ParticipationRequestsViewModel
 import servando.contreras.buscadordecompaerosdeactividades.viewmodel.SesionViewModel
 
 /*
  * Rutas de actividades. Cada "Route" toma sus ViewModels y se los conecta a la pantalla.
- * SesionViewModel dice quién tiene la sesión abierta; ActivityViewModel maneja las actividades.
+ * SesionViewModel dice quién tiene la sesión abierta; cada flujo usa su propio ViewModel.
  */
 
 @Composable
@@ -43,8 +46,13 @@ fun NewActivityRoute(
     sesionViewModel: SesionViewModel = viewModel(factory = SesionViewModel.Factory)
 ) {
     val usuario by sesionViewModel.usuario.collectAsStateWithLifecycle()
+    val isCreating by activityViewModel.isCreating.collectAsStateWithLifecycle()
+    val createError by activityViewModel.createError.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { activityViewModel.clearCreateError() }
     NewActivityScreen(
         onBack = onBack,
+        isPublishing = isCreating,
+        publishError = createError,
         onPublish = { datos ->
             activityViewModel.create(
                 datos,
@@ -61,16 +69,23 @@ fun CalendarRoute(
     onBack: () -> Unit,
     onExplore: () -> Unit,
     onOpenActivity: (Int) -> Unit,
-    onRequests: () -> Unit
+    onRequests: () -> Unit,
+    calendarViewModel: CalendarViewModel = viewModel(),
+    sesionViewModel: SesionViewModel = viewModel(factory = SesionViewModel.Factory)
 ) {
-    val activityViewModel = activityViewModelDelUsuario()
-    val calendarActivities by activityViewModel.calendarActivities.collectAsStateWithLifecycle()
+    val usuario by sesionViewModel.usuario.collectAsStateWithLifecycle()
+    LaunchedEffect(usuario?.id) { calendarViewModel.setCurrentUser(usuario?.id) }
+    val state by calendarViewModel.uiState.collectAsStateWithLifecycle()
+    val activities = (state as? CalendarUiState.Content)?.activities.orEmpty()
     CalendarScreen(
-        activities = calendarActivities,
+        activities = activities,
         onBack = onBack,
         onExplore = onExplore,
         onOpenActivity = onOpenActivity,
-        onRequests = onRequests
+        onRequests = onRequests,
+        isLoading = state is CalendarUiState.Loading,
+        errorMessage = (state as? CalendarUiState.Error)?.message,
+        onRetry = calendarViewModel::retry
     )
 }
 
@@ -78,29 +93,32 @@ fun CalendarRoute(
 fun ParticipationRequestsRoute(
     onOpenActivity: (Int) -> Unit,
     onExplore: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenCalendar: () -> Unit = onBack,
+    requestsViewModel: ParticipationRequestsViewModel = viewModel(),
+    sesionViewModel: SesionViewModel = viewModel(factory = SesionViewModel.Factory)
 ) {
-    val activityViewModel = activityViewModelDelUsuario()
-    val received by activityViewModel.receivedRequests.collectAsStateWithLifecycle()
-    val sent by activityViewModel.sentRequests.collectAsStateWithLifecycle()
-    val available by activityViewModel.availableActivities.collectAsStateWithLifecycle()
-    val busyRequests by activityViewModel.busyRequestIds.collectAsStateWithLifecycle()
-    val busyActivities by activityViewModel.busyActivityIds.collectAsStateWithLifecycle()
-    val feedback by activityViewModel.requestFeedback.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { activityViewModel.refreshAvailableClock() }
+    val usuario by sesionViewModel.usuario.collectAsStateWithLifecycle()
+    LaunchedEffect(usuario?.id) { requestsViewModel.setCurrentUser(usuario?.id) }
+    LaunchedEffect(Unit) { requestsViewModel.refreshAvailableClock() }
+    val state by requestsViewModel.uiState.collectAsStateWithLifecycle()
     ParticipationRequestsScreen(
-        receivedRequests = received,
-        sentRequests = sent,
-        availableActivities = available,
-        busyRequestIds = busyRequests,
-        busyActivityIds = busyActivities,
-        feedback = feedback,
-        onDismissFeedback = activityViewModel::clearFeedback,
-        onRequestParticipation = activityViewModel::requestParticipation,
-        onUpdateStatus = activityViewModel::updateRequestStatus,
+        receivedRequests = state.receivedRequests,
+        sentRequests = state.sentRequests,
+        availableActivities = state.availableActivities,
+        busyRequestIds = state.busyRequestIds,
+        busyActivityIds = state.busyActivityIds,
+        feedback = state.feedback,
+        onDismissFeedback = requestsViewModel::clearFeedback,
+        onRequestParticipation = requestsViewModel::requestParticipation,
+        onUpdateStatus = requestsViewModel::updateRequestStatus,
         onOpenActivity = onOpenActivity,
         onExplore = onExplore,
-        onBack = onBack
+        onBack = onBack,
+        onOpenCalendar = onOpenCalendar,
+        isLoading = state.isLoading,
+        errorMessage = state.errorMessage,
+        onRetry = requestsViewModel::retry
     )
 }
 
@@ -131,7 +149,7 @@ fun ActivityDetailRoute(
     )
 }
 
-/** ActivityViewModel ya avisado de quién tiene la sesión (lo necesitan el calendario y las solicitudes). */
+/** ActivityViewModel ya sabe de quién tiene la sesión. */
 @Composable
 private fun activityViewModelDelUsuario(
     activityViewModel: ActivityViewModel = viewModel(),

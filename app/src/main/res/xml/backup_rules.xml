@@ -6,8 +6,9 @@
    See https://developer.android.com/about/versions/12/backup-restore
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <!-- Excluimos la sesión local y la base Room con hashes de contraseña del respaldo en la nube. -->
+    <exclude domain="sharedpref" path="session.xml" />
+    <exclude domain="database" path="coincide.db" />
+    <exclude domain="database" path="coincide.db-wal" />
+    <exclude domain="database" path="coincide.db-shm" />
 </full-backup-content>

@@ -22,4 +22,21 @@ interface UserDao {
 
     @Query("UPDATE users SET fullName = :fullName, nickname = :nickname WHERE email = :email")
     suspend fun updateNames(email: String, fullName: String, nickname: String)
+
+    @Query(
+        """
+        UPDATE users
+        SET fullName = :fullName, nickname = :nickname, gender = :gender,
+            birthDate = :birthDate, photoUri = COALESCE(:photoUri, photoUri)
+        WHERE email = :email
+        """
+    )
+    suspend fun updateRegistrationDetails(
+        email: String,
+        fullName: String,
+        nickname: String,
+        gender: String,
+        birthDate: String,
+        photoUri: String?
+    )
 }

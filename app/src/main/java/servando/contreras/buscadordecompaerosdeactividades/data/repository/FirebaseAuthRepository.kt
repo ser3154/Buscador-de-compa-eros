@@ -101,16 +101,38 @@ class FirebaseAuthRepository(
                     UserProfileChangeRequest.Builder().setDisplayName(registration.fullName).build()
                 )?.await()
             }
-            val local = usuarioLocal(correo) {
-                UserEntity(
+            val passwordHash = PasswordHasher.hash(registration.password)
+            val existente = userDao.findByEmail(correo)
+            val local = if (existente != null) {
+                // Si la sincronización creó un registro mínimo antes del registro local, completamos sus datos reales.
+                userDao.updateRegistrationDetails(
+                    email = correo,
+                    fullName = registration.fullName,
+                    nickname = registration.nickname,
+                    gender = registration.gender,
+                    birthDate = registration.birthDate,
+                    photoUri = registration.photoUri
+                )
+                userDao.updatePassword(correo, passwordHash)
+                existente.copy(
+                    fullName = registration.fullName,
+                    nickname = registration.nickname,
+                    gender = registration.gender,
+                    birthDate = registration.birthDate,
+                    passwordHash = passwordHash,
+                    photoUri = registration.photoUri ?: existente.photoUri
+                )
+            } else {
+                val nuevo = UserEntity(
                     fullName = registration.fullName,
                     nickname = registration.nickname,
                     gender = registration.gender,
                     email = correo,
                     birthDate = registration.birthDate,
-                    passwordHash = "",
+                    passwordHash = passwordHash,
                     photoUri = registration.photoUri
                 )
+                nuevo.copy(id = userDao.insert(nuevo).toInt())
             }
             sync?.publicarUsuario(local.toAuthUser())
             AuthResult.Success(local.toAuthUser())

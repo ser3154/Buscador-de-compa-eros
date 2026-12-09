@@ -64,7 +64,9 @@ private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 @Composable
 fun NewActivityScreen(
     onBack: () -> Unit,
-    onPublish: (NewActivityData) -> Unit
+    onPublish: (NewActivityData) -> Unit,
+    isPublishing: Boolean = false,
+    publishError: String? = null
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("") }
@@ -395,8 +397,15 @@ fun NewActivityScreen(
         ) { isPublic = it }
 
 
+        if (publishError != null) {
+            Spacer(Modifier.height(12.dp))
+            Text(publishError, fontSize = 14.sp, color = MaterialTheme.colorScheme.error)
+        }
         Spacer(Modifier.height(24.dp))
-        PrimaryButton("Publicar actividad", enabled = !locating, onClick = {
+        PrimaryButton(
+            text = if (isPublishing) "Publicando..." else "Publicar actividad",
+            enabled = !locating && !isPublishing,
+            onClick = {
             showErrors = true
             if (allValid && selectedDateTime != null && maxParticipants != null) {
                 val cost = price.toIntOrNull()?.takeIf { it > 0 }?.let { "\$$it MXN" }.orEmpty()

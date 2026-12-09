@@ -94,9 +94,11 @@ class NotificacionesRepositorio(
         val aceptada = fila.estado == ParticipationStatus.ACCEPTED.name
         val pendiente = fila.estado == ParticipationStatus.PENDING.name
         val rechazada = fila.estado == ParticipationStatus.REJECTED.name
+        // Usamos claves estables por actividad/correo/estado para evitar avisos repetidos al reconectar.
+        val solicitante = fila.solicitanteCorreo.trim().lowercase().ifBlank { fila.solicitudId.toString() }
         return when {
             fila.soyOrganizador && (pendiente || aceptada) -> Notificacion(
-                clave = "solicitud-${fila.solicitudId}",
+                clave = "solicitud-${fila.claveActividad}-$solicitante-${fila.estado.lowercase()}",
                 tipo = TipoNotificacion.PARTICIPACION,
                 titulo = if (pendiente) "${fila.persona} quiere unirse a tu plan" else "${fila.persona} se unió a tu plan",
                 mensaje = plan,
@@ -106,7 +108,7 @@ class NotificacionesRepositorio(
                 actividadId = fila.actividadId
             )
             !fila.soyOrganizador && aceptada -> Notificacion(
-                clave = "respuesta-${fila.solicitudId}-aceptada",
+                clave = "respuesta-${fila.claveActividad}-aceptada",
                 tipo = TipoNotificacion.RESPUESTA,
                 titulo = "¡Ya estás dentro de «${fila.titulo}»!",
                 mensaje = "Organiza ${fila.persona} · ${fechaCorta(aFecha(fila.fechaActividadMillis))}",
@@ -116,7 +118,7 @@ class NotificacionesRepositorio(
                 actividadId = fila.actividadId
             )
             !fila.soyOrganizador && rechazada -> Notificacion(
-                clave = "respuesta-${fila.solicitudId}-rechazada",
+                clave = "respuesta-${fila.claveActividad}-rechazada",
                 tipo = TipoNotificacion.RESPUESTA,
                 titulo = "Tu solicitud para «${fila.titulo}» no fue aceptada",
                 mensaje = "Busca otro plan en Explorar.",
@@ -130,9 +132,10 @@ class NotificacionesRepositorio(
 
     private fun avisoDeAmistad(amistad: Amistad): Notificacion? {
         val pendiente = amistad.estado == EstadoAmistad.PENDIENTE
+        val clavePersona = amistad.correo.trim().lowercase().ifBlank { amistad.id.toString() }
         return when {
             !amistad.enviadaPorMi -> Notificacion(
-                clave = "amistad-${amistad.id}",
+                clave = "amistad-$clavePersona-${amistad.estado.name.lowercase()}",
                 tipo = TipoNotificacion.AMISTAD,
                 titulo = if (pendiente) "${amistad.nombre} te envió una solicitud de amistad"
                 else "${amistad.nombre} y tú ya son amigos",
@@ -142,7 +145,7 @@ class NotificacionesRepositorio(
                 persona = amistad.nombre
             )
             !pendiente -> Notificacion(
-                clave = "amistad-${amistad.id}-aceptada",
+                clave = "amistad-$clavePersona-aceptada",
                 tipo = TipoNotificacion.AMISTAD,
                 titulo = "${amistad.nombre} aceptó tu solicitud de amistad",
                 mensaje = "@${amistad.usuario} ya está en tus amigos.",

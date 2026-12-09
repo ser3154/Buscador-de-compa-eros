@@ -16,7 +16,8 @@ data class Amistad(
 data class PersonaEncontrada(
     val nombre: String,
     val usuario: String,
-    val correo: String
+    val correo: String,
+    val ciudad: String = ""
 )
 
 sealed interface ResultadoBusqueda {

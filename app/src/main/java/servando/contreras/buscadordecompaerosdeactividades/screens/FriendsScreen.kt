@@ -111,6 +111,13 @@ fun FriendsScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var tab by rememberSaveable { mutableStateOf(FriendsTab.FRIENDS) }
     var removing by remember { mutableStateOf<Amistad?>(null) }
+    var profileUser by rememberSaveable { mutableStateOf<String?>(null) }
+    var expectedEmail by rememberSaveable { mutableStateOf<String?>(null) }
+    val openFriend: (Amistad) -> Unit = { friend ->
+        profileUser = friend.usuario
+        expectedEmail = friend.correo
+        onSearch(friend.usuario)
+    }
     val focusManager = LocalFocusManager.current
     val runSearch = {
         focusManager.clearFocus()
@@ -162,7 +169,12 @@ fun FriendsScreen(
                 }
             )
 
-            SearchResult(search, sending, busyIds, onSendRequest, onAccept)
+            if (profileUser == null) {
+                SearchResult(search, sending, busyIds, onSendRequest, onAccept) { persona ->
+                    profileUser = persona.usuario
+                    expectedEmail = persona.correo
+                }
+            }
 
             if (notice != null) {
                 NoticeBanner(notice, onDismissNotice)
@@ -181,12 +193,36 @@ fun FriendsScreen(
             }
 
             when (tab) {
-                FriendsTab.FRIENDS -> FriendsList(state.amigos, busyIds) { removing = it }
-                FriendsTab.REQUESTS -> RequestsList(state.recibidas, state.enviadas, busyIds, onAccept, onRemove)
+                FriendsTab.FRIENDS -> FriendsList(state.amigos, busyIds, openFriend) { removing = it }
+                FriendsTab.REQUESTS -> RequestsList(state.recibidas, state.enviadas, busyIds, onAccept, onRemove, openFriend)
                 FriendsTab.MET -> PeopleMetList(state.coincidiste)
             }
             Spacer(Modifier.height(24.dp))
         }
+    }
+
+    profileUser?.let { usuario ->
+        androidx.compose.runtime.LaunchedEffect(usuario) {
+            if (search is EstadoBusqueda.Inactiva) onSearch(usuario)
+        }
+        val close = { profileUser = null }
+        AlertDialog(
+            onDismissRequest = close,
+            title = { Text("Perfil de @$usuario") },
+            text = {
+                when (search) {
+                    is EstadoBusqueda.Encontrada -> if (search.persona.correo.equals(expectedEmail, true)) {
+                        Column {
+                            SearchResult(search, sending, busyIds, onSendRequest, onAccept)
+                            notice?.let { NoticeBanner(it, onDismissNotice) }
+                        }
+                    } else Text("Este usuario ya no corresponde a esa persona.")
+                    is EstadoBusqueda.Mensaje -> Text(search.texto)
+                    else -> Text("Cargando perfil…")
+                }
+            },
+            confirmButton = { TextButton(onClick = close) { Text("Cerrar") } }
+        )
     }
 
     removing?.let { amistad ->
@@ -211,7 +247,8 @@ private fun SearchResult(
     sending: Boolean,
     busyIds: Set<Int>,
     onSendRequest: (PersonaEncontrada) -> Unit,
-    onAccept: (Int) -> Unit
+    onAccept: (Int) -> Unit,
+    onOpen: ((PersonaEncontrada) -> Unit)? = null
 ) {
     when (search) {
         EstadoBusqueda.Inactiva -> Unit
@@ -222,6 +259,11 @@ private fun SearchResult(
         is EstadoBusqueda.Mensaje -> Text(search.texto, color = PlanningColors.muted, fontSize = 16.sp, lineHeight = 23.sp)
         is EstadoBusqueda.Encontrada -> PlanningCard {
             PersonRow(search.persona.nombre, search.persona.usuario)
+            if (onOpen != null) {
+                TextButton(onClick = { onOpen(search.persona) }) { Text("Ver perfil") }
+                return@PlanningCard
+            }
+            Text(search.persona.ciudad.ifBlank { "Ciudad sin indicar" })
             val relacion = search.relacion
             when {
                 relacion == null -> PlanningAction(
@@ -245,7 +287,12 @@ private fun SearchResult(
 }
 
 @Composable
-private fun FriendsList(friends: List<Amistad>, busyIds: Set<Int>, onStartRemove: (Amistad) -> Unit) {
+private fun FriendsList(
+    friends: List<Amistad>,
+    busyIds: Set<Int>,
+    onOpen: (Amistad) -> Unit,
+    onStartRemove: (Amistad) -> Unit
+) {
     if (friends.isEmpty()) {
         EmptyCard("Aún no tienes amigos", "Busca a alguien por su usuario o acepta una solicitud que te llegue.")
         return
@@ -253,6 +300,7 @@ private fun FriendsList(friends: List<Amistad>, busyIds: Set<Int>, onStartRemove
     friends.forEach { amistad ->
         PlanningCard {
             PersonRow(amistad.nombre, amistad.usuario)
+            TextButton(onClick = { onOpen(amistad) }) { Text("Ver perfil") }
             PlanningAction(
                 label = if (amistad.id in busyIds) "Quitando..." else "Quitar de amigos",
                 onClick = { if (amistad.id !in busyIds) onStartRemove(amistad) },
@@ -268,7 +316,8 @@ private fun RequestsList(
     sent: List<Amistad>,
     busyIds: Set<Int>,
     onAccept: (Int) -> Unit,
-    onRemove: (Int) -> Unit
+    onRemove: (Int) -> Unit,
+    onOpen: (Amistad) -> Unit
 ) {
     SectionTitle("Recibidas")
     if (received.isEmpty()) {
@@ -278,6 +327,7 @@ private fun RequestsList(
         val busy = amistad.id in busyIds
         PlanningCard {
             PersonRow(amistad.nombre, amistad.usuario)
+            TextButton(onClick = { onOpen(amistad) }) { Text("Ver perfil") }
             PlanningAction(if (busy) "Guardando..." else "Aceptar", { if (!busy) onAccept(amistad.id) }, primary = true)
             PlanningAction("Rechazar", { if (!busy) onRemove(amistad.id) }, outlined = true)
         }
@@ -291,6 +341,7 @@ private fun RequestsList(
         val busy = amistad.id in busyIds
         PlanningCard {
             PersonRow(amistad.nombre, amistad.usuario)
+            TextButton(onClick = { onOpen(amistad) }) { Text("Ver perfil") }
             PlanningBadge("Esperando respuesta")
             PlanningAction(if (busy) "Cancelando..." else "Cancelar solicitud", { if (!busy) onRemove(amistad.id) }, outlined = true)
         }

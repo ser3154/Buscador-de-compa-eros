@@ -61,16 +61,33 @@ fun PlanningBadge(label: String) {
 }
 
 @Composable
-fun PlanningAction(label: String, onClick: () -> Unit, primary: Boolean = false, outlined: Boolean = false) {
+fun PlanningAction(
+    label: String,
+    onClick: () -> Unit,
+    primary: Boolean = false,
+    outlined: Boolean = false,
+    enabled: Boolean = true
+) {
     if (outlined) {
-        OutlinedButton(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, PlanningColors.border),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = PlanningColors.teal)) {
+        OutlinedButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, PlanningColors.border),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = PlanningColors.teal)
+        ) {
             Text(label, fontSize = 16.sp)
         }
     } else {
-        PrimaryButton(label, onClick, containerColor = if (primary) PlanningColors.primary else PlanningColors.soft,
-            contentColor = if (primary) MaterialTheme.colorScheme.onPrimary else PlanningColors.teal, cornerRadius = 12.dp)
+        PrimaryButton(
+            label,
+            onClick,
+            enabled = enabled,
+            containerColor = if (primary) PlanningColors.primary else PlanningColors.soft,
+            contentColor = if (primary) MaterialTheme.colorScheme.onPrimary else PlanningColors.teal,
+            cornerRadius = 12.dp
+        )
     }
 }
 

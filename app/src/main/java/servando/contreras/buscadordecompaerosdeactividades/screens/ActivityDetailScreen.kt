@@ -40,8 +40,14 @@ import servando.contreras.buscadordecompaerosdeactividades.domain.model.Activity
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationState
 import androidx.compose.ui.graphics.ImageBitmap
 import servando.contreras.buscadordecompaerosdeactividades.components.rememberProfilePhoto
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.compose.ui.platform.LocalContext
+import androidx.fragment.app.FragmentActivity
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.*
 import servando.contreras.buscadordecompaerosdeactividades.utilities.Filtro
+import servando.contreras.buscadordecompaerosdeactividades.utilities.canUseBiometrics
+import servando.contreras.buscadordecompaerosdeactividades.utilities.showBiometricPrompt
 
 @Composable
 fun ActivityDetailScreen(activity: ActivityItem?, onBack: () -> Unit,
@@ -89,7 +95,9 @@ private fun ActivityDetailContent(activity: ActivityItem, onJoin: () -> Unit, on
         }
     }
     var showDeleteDialog by remember { mutableStateOf(false) }
-    var showBiometric by remember { mutableStateOf(false) }
+    var biometricError by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val hostActivity = remember(context) { context.findFragmentActivity() }
 
     val photo = rememberProfilePhoto(activity.imageUri, 900)
     ActivityImage(photo, activity.title)
@@ -193,42 +201,54 @@ private fun ActivityDetailContent(activity: ActivityItem, onJoin: () -> Unit, on
     }
     if (showDeleteDialog) {
         AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
+            onDismissRequest = { showDeleteDialog = false; biometricError = null },
             title = { Text("¿Eliminar actividad?") },
-            text = { Text("Esta acción no se puede deshacer.") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Esta acción no se puede deshacer.")
+                    if (biometricError != null) {
+                        Text(biometricError!!, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(
-                    onClick = { showDeleteDialog = false; showBiometric = true },
+                    onClick = {
+                        biometricError = null
+                        if (hostActivity != null && canUseBiometrics(context)) {
+                            showDeleteDialog = false
+                            showBiometricPrompt(
+                                activity = hostActivity,
+                                title = "Confirmar eliminación",
+                                negativeText = "Cancelar",
+                                onSuccess = onDelete,
+                                onError = { msg ->
+                                    biometricError = msg
+                                    showDeleteDialog = true
+                                }
+                            )
+                        } else {
+                            showDeleteDialog = false
+                            onDelete()
+                        }
+                    },
                     colors = ButtonDefaults.textButtonColors(contentColor = CoincideTeal)
                 ) { Text("Eliminar") }
             },
             dismissButton = {
                 TextButton(
-                    onClick = { showDeleteDialog = false },
+                    onClick = { showDeleteDialog = false; biometricError = null },
                     colors = ButtonDefaults.textButtonColors(contentColor = CoincideHint)
                 ) { Text("Cancelar") }
             }
         )
     }
-    if (showBiometric) {
-        AlertDialog(
-            onDismissRequest = { showBiometric = false },
-            title = { Text("Verifica tu identidad") },
-            text = { Text("Coloca tu huella para confirmar que quieres eliminar la actividad") },
-            confirmButton = {
-                TextButton(
-                    onClick = { showBiometric = false; onDelete() },
-                    colors = ButtonDefaults.textButtonColors(contentColor = CoincideTeal)
-                ) { Text("Simular huella") }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showBiometric = false },
-                    colors = ButtonDefaults.textButtonColors(contentColor = CoincideHint)
-                ) { Text("Cancelar") }
-            }
-        )
-    }
+}
+
+private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
+    is FragmentActivity -> this
+    is ContextWrapper -> baseContext.findFragmentActivity()
+    else -> null
 }
 
 @Composable

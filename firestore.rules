@@ -77,11 +77,12 @@ service cloud.firestore {
           && d.creatorEmail != miCorreo();
       }
 
-      // Pedir lugar: a una actividad que no ha pasado; queda aceptada sola solo si no pide aprobación.
+      // Pedir lugar: a una actividad pública que no ha pasado; queda aceptada sola solo si no pide aprobación.
       function pedidoValido() {
         let d = request.resource.data;
         let a = actividad(d.activityId);
         return esMiSolicitud()
+          && a.isPublic == true
           && a.dateTimeMillis > request.time.toMillis()
           && (d.status == 'PENDING' || (d.status == 'ACCEPTED' && a.requiresApproval == false));
       }
@@ -101,10 +102,12 @@ service cloud.firestore {
         // quien solicita: volver a pedir, o completar datos viejos sin cambiar su estado
         (resource.data.requesterEmail == miCorreo()
           && (pedidoValido() || (esMiSolicitud() && request.resource.data.status == resource.data.status)))
-        // quien organiza: solo cambia el estado
+        // quien organiza: solo cambia el estado (aceptar solo antes del inicio de la actividad)
         || (resource.data.creatorEmail == miCorreo()
           && mismaSolicitud()
-          && request.resource.data.status in ['PENDING', 'ACCEPTED', 'REJECTED'])
+          && request.resource.data.status in ['PENDING', 'ACCEPTED', 'REJECTED']
+          && (request.resource.data.status != 'ACCEPTED'
+              || actividad(resource.data.activityId).dateTimeMillis > request.time.toMillis()))
       );
 
       allow delete: if conSesion()
@@ -117,7 +120,8 @@ service cloud.firestore {
       function usuarioValido() {
         let d = request.resource.data;
         return usuario.matches('^[a-z0-9._]{3,30}$')
-          && d.keys().hasOnly(['email', 'name', 'username'])
+          && d.keys().hasOnly(['email', 'name', 'username', 'city'])
+          && d.get('city', '') is string && d.get('city', '').size() <= 50
           && d.email == miCorreo()
           && d.username == usuario
           && d.name is string && d.name.size() <= 60;

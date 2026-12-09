@@ -21,12 +21,11 @@ import servando.contreras.buscadordecompaerosdeactividades.data.local.AppDatabas
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.AmistadEntity
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.UserEntity
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.EstadoAmistad
-import servando.contreras.buscadordecompaerosdeactividades.domain.model.PersonaEncontrada
-import servando.contreras.buscadordecompaerosdeactividades.domain.model.ResultadoBusqueda
-import servando.contreras.buscadordecompaerosdeactividades.utilities.Filtro
 
+/** Sincroniza únicamente la colección `friendships` entre Firestore y Room. */
 class AmigosSync(
     private val db: AppDatabase,
+    private val perfilesNube: PerfilesNubeSync,
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) {
@@ -34,16 +33,19 @@ class AmigosSync(
     private val usuarioDao = db.usuarioDao()
     private val amistadDao = db.amistadDao()
     private var job: Job? = null
+    private var correoActivo: String? = null
 
     private fun miCorreo() = auth.currentUser?.email?.trim()?.lowercase()
 
     fun start(scope: CoroutineScope) {
-        if (job?.isActive == true) return
         val correo = miCorreo() ?: return
+        if (job?.isActive == true && correoActivo == correo) return
+        stop()
+        correoActivo = correo
         val amistades = firestore.collection(AMISTADES)
         job = scope.launch {
             usuarioDao.observarPorCorreo(correo).filterNotNull().first()
-            launch { intentar("publicar mi usuario") { publicarMiUsuario(correo) } }
+            launch { intentar("publicar mi usuario") { perfilesNube.publicarMiUsuario(correo) } }
             combine(
                 snapshots(amistades.whereEqualTo("fromEmail", correo)),
                 snapshots(amistades.whereEqualTo("toEmail", correo))
@@ -55,48 +57,7 @@ class AmigosSync(
     fun stop() {
         job?.cancel()
         job = null
-    }
-
-    suspend fun buscar(texto: String): ResultadoBusqueda {
-        val usuario = Filtro.usuario(texto)
-        if (usuario.length < 3) return ResultadoBusqueda.NoExiste
-        return try {
-            val doc = firestore.collection(USUARIOS).document(usuario).get().await()
-            val correo = doc.getString("email")
-            if (!doc.exists() || correo.isNullOrBlank()) ResultadoBusqueda.NoExiste
-            else ResultadoBusqueda.Encontrada(
-                PersonaEncontrada(doc.getString("name").orEmpty().ifBlank { usuario }, usuario, correo)
-            )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "buscar", e)
-            ResultadoBusqueda.Error("No pudimos buscar. Revisa tu conexión a internet.")
-        }
-    }
-
-    suspend fun cambiarUsuario(anterior: String, nuevo: String, nombre: String): String? {
-        val correo = miCorreo() ?: return null
-        return try {
-            if (!reservar(nuevo, nombre, correo)) return "Ese nombre de usuario ya está en uso."
-            if (anterior != nuevo) {
-                firestore.collection(USUARIOS).document(anterior).delete()
-                    .addOnFailureListener { Log.w(TAG, "borrar usuario anterior", it) }
-            }
-            null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "cambiarUsuario", e)
-            "Necesitas conexión a internet para cambiar tu nombre de usuario."
-        }
-    }
-
-    fun publicarNombre(usuario: String, nombre: String) {
-        if (miCorreo() == null) return
-        firestore.collection(USUARIOS).document(usuario)
-            .update("name", nombre)
-            .addOnFailureListener { Log.w(TAG, "publicarNombre", it) }
+        correoActivo = null
     }
 
     suspend fun publicarAmistad(a: Int, b: Int) {
@@ -105,72 +66,65 @@ class AmigosSync(
         val id = listOf(personaA.email, personaB.email).map { it.trim().lowercase() }.sorted().joinToString("|")
         val ref = firestore.collection(AMISTADES).document(id)
         val fila = amistadDao.entre(a, b)
-        val tarea = when {
-            fila == null -> ref.delete()
-            fila.estado == EstadoAmistad.PENDIENTE.name -> {
-                val de = if (fila.deUsuarioId == a) personaA else personaB
-                val para = if (fila.deUsuarioId == a) personaB else personaA
-                ref.set(
-                    mapOf(
-                        "fromEmail" to de.email.trim().lowercase(),
-                        "fromName" to de.fullName,
-                        "fromUsername" to fila.deUsuario,
-                        "toEmail" to para.email.trim().lowercase(),
-                        "toName" to para.fullName,
-                        "toUsername" to fila.paraUsuario,
-                        "status" to PENDIENTE,
-                        "createdAtMillis" to fila.creadaMillis,
-                        "updatedAtMillis" to fila.actualizadaMillis
-                    )
-                )
+        try {
+            when {
+                fila == null -> ref.delete().await()
+                fila.estado == EstadoAmistad.PENDIENTE.name -> {
+                    val de = if (fila.deUsuarioId == a) personaA else personaB
+                    val para = if (fila.deUsuarioId == a) personaB else personaA
+                    val deCorreo = de.email.trim().lowercase()
+                    val paraCorreo = para.email.trim().lowercase()
+                    // Si la otra persona envió solicitud al mismo tiempo, la aceptamos en la misma transacción.
+                    firestore.runTransaction { tx ->
+                        val actual = tx.get(ref)
+                        if (actual.exists() &&
+                            actual.getString("fromEmail") == paraCorreo &&
+                            actual.getString("status") == PENDIENTE
+                        ) {
+                            tx.update(
+                                ref,
+                                mapOf(
+                                    "status" to ACEPTADA,
+                                    "toName" to de.fullName,
+                                    "toUsername" to fila.deUsuario,
+                                    "updatedAtMillis" to fila.actualizadaMillis
+                                )
+                            )
+                        } else if (!actual.exists()) {
+                            tx.set(
+                                ref,
+                                mapOf(
+                                    "fromEmail" to deCorreo,
+                                    "fromName" to de.fullName,
+                                    "fromUsername" to fila.deUsuario,
+                                    "toEmail" to paraCorreo,
+                                    "toName" to para.fullName,
+                                    "toUsername" to fila.paraUsuario,
+                                    "status" to PENDIENTE,
+                                    "createdAtMillis" to fila.creadaMillis,
+                                    "updatedAtMillis" to fila.actualizadaMillis
+                                )
+                            )
+                        }
+                    }.await()
+                }
+                else -> {
+                    val para = if (fila.paraUsuarioId == a) personaA else personaB
+                    ref.update(
+                        mapOf(
+                            "status" to ACEPTADA,
+                            "toName" to para.fullName,
+                            "toUsername" to fila.paraUsuario,
+                            "updatedAtMillis" to fila.actualizadaMillis
+                        )
+                    ).await()
+                }
             }
-            else -> {
-                val para = if (fila.paraUsuarioId == a) personaA else personaB
-                ref.update(
-                    mapOf(
-                        "status" to ACEPTADA,
-                        "toName" to para.fullName,
-                        "toUsername" to fila.paraUsuario,
-                        "updatedAtMillis" to fila.actualizadaMillis
-                    )
-                )
-            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "publicarAmistad", e)
         }
-        tarea.addOnFailureListener { Log.w(TAG, "publicarAmistad", it) }
-    }
-
-    private suspend fun publicarMiUsuario(correo: String) {
-        val perfil = usuarioDao.buscarPorCorreo(correo) ?: return
-        val mios = firestore.collection(USUARIOS).whereEqualTo("email", correo).get().await().documents
-        var usuario = perfil.usuario
-        val enNube = mios.firstOrNull { it.id == usuario } ?: mios.firstOrNull()
-        if (enNube != null && enNube.id != usuario && usuarioDao.buscarPorUsuario(enNube.id) == null) {
-            usuario = enNube.id
-        }
-        var intentos = 0
-        while (!reservar(usuario, perfil.nombreCompleto, correo)) {
-            if (++intentos > 5) return
-            do {
-                usuario = "${perfil.usuario.take(25)}${(10..9999).random()}"
-            } while (usuarioDao.buscarPorUsuario(usuario) != null)
-        }
-        if (usuario != perfil.usuario) {
-            usuarioDao.buscarPorCorreo(correo)?.let { usuarioDao.actualizar(it.copy(usuario = usuario)) }
-        }
-        mios.filter { it.id != usuario }.forEach { it.reference.delete() }
-    }
-
-    private suspend fun reservar(usuario: String, nombre: String, correo: String): Boolean {
-        val ref = firestore.collection(USUARIOS).document(usuario)
-        return firestore.runTransaction { t ->
-            val actual = t.get(ref)
-            if (actual.exists() && actual.getString("email") != correo) {
-                false
-            } else {
-                t.set(ref, mapOf("email" to correo, "name" to nombre, "username" to usuario))
-                true
-            }
-        }.await()
     }
 
     private suspend fun aplicar(snaps: List<QuerySnapshot>, miCorreo: String) = db.withTransaction {
@@ -235,7 +189,6 @@ class AmigosSync(
 
     private companion object {
         const val TAG = "AmigosSync"
-        const val USUARIOS = "usernames"
         const val AMISTADES = "friendships"
         const val PENDIENTE = "PENDING"
         const val ACEPTADA = "ACCEPTED"

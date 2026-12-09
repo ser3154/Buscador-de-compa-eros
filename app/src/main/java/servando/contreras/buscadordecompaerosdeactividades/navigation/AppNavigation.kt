@@ -88,7 +88,8 @@ fun AppNavigation() {
                 ParticipationRequestsRoute(
                     onOpenActivity = { id -> navController.abrir(Routes.activityDetail(id)) },
                     onExplore = { navController.abrirPestana(Routes.EXPLORE) },
-                    onBack = { navController.volverO(Routes.CALENDAR) }
+                    onBack = { navController.volverO(Routes.CALENDAR) },
+                    onOpenCalendar = { navController.abrirPestana(Routes.CALENDAR) }
                 )
             }
             composable(

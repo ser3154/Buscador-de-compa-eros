@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import servando.contreras.buscadordecompaerosdeactividades.CoincideApp
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthRegistration
@@ -32,6 +33,9 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     var forgotPasswordError by mutableStateOf<String?>(null)
         private set
 
+    var isSubmitting by mutableStateOf(false)
+        private set
+
     fun showLoginError(message: String) {
         loginError = message
     }
@@ -54,11 +58,17 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun login(email: String, password: String, onSuccess: () -> Unit) {
+        if (isSubmitting) return
+        isSubmitting = true
         loginError = null
         viewModelScope.launch {
-            when (val result = authRepository.login(email, password)) {
-                is AuthResult.Success -> completeAuthentication(result.value, onSuccess) { loginError = it }
-                is AuthResult.Failure -> loginError = result.message
+            try {
+                when (val result = authRepository.login(email, password)) {
+                    is AuthResult.Success -> completeAuthentication(result.value, onSuccess) { loginError = it }
+                    is AuthResult.Failure -> loginError = result.message
+                }
+            } finally {
+                isSubmitting = false
             }
         }
     }
@@ -68,40 +78,58 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         birthDate: String, password: String, photoUri: String?,
         onSuccess: () -> Unit
     ) {
+        if (isSubmitting) return
+        isSubmitting = true
         registerError = null
         viewModelScope.launch {
-            val registration = AuthRegistration(
-                fullName = fullName,
-                nickname = nickname,
-                gender = gender,
-                email = email,
-                birthDate = birthDate,
-                password = password,
-                photoUri = photoUri
-            )
-            when (val result = authRepository.register(registration)) {
-                is AuthResult.Success -> completeAuthentication(result.value, onSuccess) { registerError = it }
-                is AuthResult.Failure -> registerError = result.message
+            try {
+                val registration = AuthRegistration(
+                    fullName = fullName,
+                    nickname = nickname,
+                    gender = gender,
+                    email = email,
+                    birthDate = birthDate,
+                    password = password,
+                    photoUri = photoUri
+                )
+                when (val result = authRepository.register(registration)) {
+                    is AuthResult.Success -> completeAuthentication(result.value, onSuccess) { registerError = it }
+                    is AuthResult.Failure -> registerError = result.message
+                }
+            } finally {
+                isSubmitting = false
             }
         }
     }
 
     fun loginWithBiometric(onSuccess: () -> Unit) {
+        if (isSubmitting) return
+        isSubmitting = true
         loginError = null
         viewModelScope.launch {
-            when (val result = authRepository.loginWithBiometric()) {
-                is AuthResult.Success -> completeAuthentication(result.value, onSuccess) { loginError = it }
-                is AuthResult.Failure -> loginError = result.message
+            try {
+                when (val result = authRepository.loginWithBiometric()) {
+                    is AuthResult.Success -> completeAuthentication(result.value, onSuccess) { loginError = it }
+                    is AuthResult.Failure -> loginError = result.message
+                }
+            } finally {
+                isSubmitting = false
             }
         }
     }
 
     fun resetPassword(email: String, onSuccess: () -> Unit) {
+        if (isSubmitting) return
+        isSubmitting = true
         forgotPasswordError = null
         viewModelScope.launch {
-            when (val result = authRepository.resetPassword(email)) {
-                is AuthResult.Success -> onSuccess()
-                is AuthResult.Failure -> forgotPasswordError = result.message
+            try {
+                when (val result = authRepository.resetPassword(email)) {
+                    is AuthResult.Success -> onSuccess()
+                    is AuthResult.Failure -> forgotPasswordError = result.message
+                }
+            } finally {
+                isSubmitting = false
             }
         }
     }
@@ -110,6 +138,8 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 sessionRepository.closeSession()
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 // La sesión local de autenticación se limpia aunque falle la sincronización del perfil.
             }
@@ -130,6 +160,8 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             sessionRepository.synchronizeAccount(user)
             currentUser = user
             onSuccess()
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             onSessionError("No se pudo sincronizar tu perfil. Intenta de nuevo.")
         }

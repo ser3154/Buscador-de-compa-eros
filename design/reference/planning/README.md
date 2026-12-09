@@ -1,61 +1,49 @@
-# Calendario y solicitudes de participación
+# Coincide — Arquitectura, Calendario, Solicitudes y Sincronización
 
-Pantallas implementadas en Kotlin con Jetpack Compose a partir del diseño del proyecto:
+Aplicación Android en Kotlin y Jetpack Compose para descubrir actividades, gestionar solicitudes de participación, organizar planes en calendario y conectar con amigos.
 
-- Calendario, 17 de octubre.
-- Solicitudes pendientes.
+## Arquitectura y responsabilidad única
 
-## Navegación
+Cada flujo sigue el recorrido:
+**Pantalla Compose (`screens/`) → Ruta (`screens/*Routes.kt` + `navigation/AppNavigation.kt`) → ViewModel (`viewmodel/`) → Repositorio (`data/repository/`) → DAO de Room (`data/local/dao/`) y capa Firebase (`data/remote/`)**.
 
-Entrar → Mis planes → Solicitudes para participar. La flecha superior permite regresar.
+- `CalendarViewModel` observa únicamente las actividades del calendario de la cuenta activa (`Loading`, `Content`, `Error` con reintento).
+- `ParticipationRequestsViewModel` administra solicitudes recibidas, enviadas y actividades disponibles, acciones en curso y mensajes de resultado ligados a la cuenta activa.
+- `ActivityViewModel` atiende Explorar, Crear, Editar, Eliminar y Detalle.
+- `AuthViewModel` y `SesionViewModel` manejan el acceso (Firebase Auth + sesión local) y el usuario activo.
+- `AmigosViewModel`, `NotificacionesViewModel`, `EstadisticasViewModel`, `PerfilViewModel` y `ConfiguracionViewModel` gestionan sus respectivos módulos.
 
-`CalendarScreen.kt` permite cambiar de mes y seleccionar fechas. Los planes de ejemplo están en octubre de 2026. `ParticipationRequestsScreen.kt` permite aceptar, rechazar con confirmación y deshacer decisiones; actualiza el contador de participantes. El estado de las decisiones se mantiene en `AppNavigation.kt` al navegar.
+## Calendario y Solicitudes de participación
 
-## Integración pendiente
+- **`CalendarScreen.kt`**: inicia en el mes y día actuales del dispositivo, actualiza la marca «hoy» al reanudar y al pasar medianoche conservando el día elegido manualmente, muestra actividades que organiza el usuario o en las que fue aceptado, y navega a la ruta real de Detalle (`Routes.ACTIVITY_DETAIL`) con el ID de la actividad.
+- **`ParticipationRequestsScreen.kt`**: organiza las solicitudes en **Recibidas** y **Enviadas** + **Actividades disponibles** desde Room. Usa la misma regla de admisión que Detalle: en actividades sin aprobación admite directamente («Unirme»), y en actividades con aprobación crea una solicitud «Pendiente». Soporta confirmar rechazo (cerrando el diálogo si el estado cambia), deshacer liberando el lugar exacto vía `activity_participation`, y filas en estado desconocido (`UNKNOWN` / «En revisión») sin romper la lista. La flecha superior vuelve al origen y el botón «Volver al calendario» abre directamente la pestaña de Calendario.
 
-Los datos son locales de demostración; no existe conexión con un servidor. «Ver actividad» muestra un resumen en un diálogo hasta conectar la pantalla de detalle del equipo. Mensajes muestra un aviso mientras se integra esa ruta; Perfil ya abre Mi perfil (ver abajo). Se adaptó el regreso de solicitudes al calendario para poder recorrer ambas pantallas.
+## Almacenamiento local con Room (versión 10)
 
-Los SVG y PNG originales se conservan como referencia del diseño. La barra inferior usa ahora el componente compartido CoincideNavigationBar con los iconos Material del inicio. Las pantallas usan la fuente sans serif del sistema.
+La base de datos es `coincide.db` (`data/local/AppDataBase.kt`, `version = 10`) con las tablas:
+- `users`: identidad local vinculada por correo con Firebase Auth (incluye hash local para desbloqueo sin conexión).
+- `activities`: actividades locales y sincronizadas (con `remoteId`, coordenadas `latitude`/`longitude`, visibilidad `isPublic`, `requiresApproval` y lista de confirmados).
+- `participation_requests`: solicitudes con índice único `(activityId, requesterId)` para impedir duplicados.
+- `activity_participation`: registro por `(activityId, userId)` que conserva el nombre con el que se aceptó cada participante para liberar el lugar exacto al deshacer aunque cambie su perfil.
+- `usuarios`, `ajustes`, `notificaciones` y `amistades`.
 
+Migraciones incluidas: `MIGRATION_1_2`, `MIGRATION_2_3`, `MIGRATION_5_6`, `MIGRATION_6_7`, `MIGRATION_7_8`, `MIGRATION_8_9` (coordenadas GPS, idempotente) y `MIGRATION_9_10` (tabla `amistades`).
 
-## Tema y barra compartida
+## Datos compartidos en Firebase vs. preferencias locales
 
-La barra inferior se define una sola vez en AppNavigation para Explorar, Calendario, Solicitudes, Crear actividad y Mi perfil. Conserva el diseño del inicio: cuatro iconos, etiquetas y un indicador redondeado. Las pantallas de acceso no muestran esta barra.
+- **Compartidos en Cloud Firestore**: `activities` (públicas o del creador), `requests` (`<actividad>_<correo>`), `friendships` (`<correoA>|<correoB>`), `usernames` (búsqueda exacta por usuario) y `users` (documento propio por UID).
+- **Locales en el dispositivo**: tema oscuro/claro (`ajustes`), preferencia de biometría (`session`), avisos leídos (`AvisosLeidos`) y caché de Room (`coincide.db`). Tanto `session.xml` como `coincide.db` están excluidos del respaldo en la nube en `backup_rules.xml` y `data_extraction_rules.xml`.
+- **Concurrencia y sincronización**: al aceptar una solicitud o unirse a una actividad libre, `FirestoreSync.sincronizarParticipacion` valida el último lugar en una transacción de Firestore; si el servidor rechaza por cupo lleno, se revierte en Room y se informa al usuario. Si no hay conexión, el cambio queda guardado en Room y se indica que está pendiente de sincronizar. Al cambiar de cuenta, `CoincideApp` cancela los listeners de la sesión anterior y la limpieza de caché solo afecta a las filas de la cuenta activa.
 
-Theme.kt selecciona automáticamente la paleta clara u oscura con isSystemInDarkTheme(); desde Configuración se puede forzar el modo claro u oscuro. Color.kt y PlanningColors consultan colores semánticos del tema para fondos, superficies, bordes, texto y botones. La paleta mantiene el acento turquesa de la aplicación.
+## Configurar Firebase para pruebas
 
+1. Coloca el archivo `google-services.json` del proyecto Firebase de pruebas en `app/google-services.json`.
+2. Habilita **Authentication → Email/Password** y **Cloud Firestore** en Firebase Console.
+3. Publica las reglas de `firestore.rules` desde Firebase Console → Firestore Database → Reglas.
+4. Para verificar en dos dispositivos: inicia sesión con cuenta A y cuenta B en el mismo proyecto de pruebas, publica una actividad desde A, solicita desde B, acepta desde A y comprueba el calendario de B, el cupo y el flujo de amistad.
 
-## Mi perfil, Configuración y Mis estadísticas
+## Tema, accesibilidad y navegación
 
-- `ProfileScreen.kt`: estado «En línea» y biografía, tarjeta con foto o iniciales, nombre e intereses (abre el perfil público), botones redondos Editar perfil · Amigos · Compartir, y pestañas Historial y Próximas. Una cuenta nueva ve «Aún no tienes actividades registradas». El menú ☰ tiene Mis estadísticas, Configuración y Cerrar sesión.
-- `SettingsScreen.kt`: edita nombre, usuario, correo, ciudad, biografía, intereses y foto (JPG/PNG de hasta 10 MB); modo claro u oscuro, biometría, cambiar contraseña y cerrar sesión.
-- `StatisticsScreen.kt`: filtros por periodo (7 días, 30 días, 3 meses, este año o un rango personalizado) con las actividades de la cuenta activa.
-
-La fecha de referencia de las estadísticas es el 15 de octubre de 2026. Los iconos de estadísticas (`stats_*.xml`) y la foto `profile_cafe_apuntes.jpg` vienen del archivo de Figma.
-
-
-## Almacenamiento local con Room
-
-La base de datos es el archivo `coincide.db` del teléfono (`model/data/AppDatabase.kt`, versión 3) con cuatro tablas:
-
-- `usuarios`: una fila por cuenta. El correo y el usuario no se repiten. La contraseña se guarda como huella PBKDF2 con sal (`utilities/Contrasenas.kt`), nunca en texto.
-- `actividades_pasadas`: historial de cada usuario (columna `usuarioId`).
-- `ajustes`: modo oscuro, biometría y `usuarioActivoId` (la cuenta con la sesión abierta).
-- `notificaciones`: avisos de cada usuario (solicitudes de amistad, de participación, recordatorios, resumen y bienvenida), con `leida` y el estado de cada solicitud de amistad.
-
-De la versión 2 a la 3 hay una migración (`MIGRACION_2_3`): solo crea la tabla de notificaciones, así que las cuentas que ya existen no se borran.
-
-Flujo: pantalla → ViewModel (`viewmodel/`) → `CoincideRepositorio` → DAO → Room. Crear una cuenta en Registro guarda una fila en `usuarios` y abre la sesión; Mi perfil, Explorar y Mis estadísticas muestran los datos de esa cuenta. Para ver las tablas en vivo: Android Studio → App Inspection → Database Inspector.
-
-**Cuenta de demostración:** se crea sola la primera vez que se abre la app, con el historial de ejemplo. Su correo y contraseña están en `data/CuentaDemo.kt`.
-
-**Formatos de los campos** (`utilities/Validaciones.kt`): cada campo filtra lo que se escribe (por ejemplo, la fecha solo acepta números y se muestra como `DD / MM / AAAA`) y al enviar se revisa el formato completo (correo válido, contraseña de 8 caracteres con letras y números, mayoría de edad, fecha y hora futuras en Nueva actividad).
-
-
-## Notificaciones
-
-`NotificationsScreen.kt` (pestaña Notificaciones de la barra de abajo, con un globito rojo de no leídas). Muestra las notificaciones de la cuenta activa agrupadas en Hoy, Ayer y Anteriores, con filtro Todas / Sin leer y «Marcar como leídas».
-
-- Solicitud de amistad: Aceptar o Rechazar ahí mismo. Aceptar suma un amigo y las dos opciones bajan el número de «Amigos» en Mi perfil.
-- Solicitud para unirse a un plan → Solicitudes para participar. Recordatorio → Mis planes. Resumen → Mis estadísticas. Bienvenida → Configuración.
-- Una cuenta nueva recibe la notificación de bienvenida; la cuenta de demostración trae notificaciones de ejemplo.
+- `Theme.kt`, `Color.kt` y `PlanningColors` usan colores semánticos de Material 3 compatibles con modo claro y oscuro.
+- Los estados de solicitud siempre muestran etiqueta visible (`Pendiente`, `Aceptada`, `Rechazada`, `En revisión`) además del color.
+- Las pantallas de Calendario y Solicitudes usan `LazyColumn` y `FlowRow` para adaptarse a texto grande, pantallas estrechas y listas largas sin recortar controles.

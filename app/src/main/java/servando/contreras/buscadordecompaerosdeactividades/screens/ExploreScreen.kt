@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.ui.Alignment
@@ -42,8 +43,8 @@ fun ExploreScreen(
     onActivityClick: (Int) -> Unit,
     city: String = ""
 ){
-    var search by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf("Todo") }
+    var search by rememberSaveable { mutableStateOf("") }
+    var selectedCategory by rememberSaveable { mutableStateOf("Todo") }
 
     val categories = ActivityCategories.filter
     Scaffold(
@@ -139,11 +140,6 @@ fun ExploreScreen(
                         onClick = { selectedCategory = cat }
                     )
                 }
-            }
-
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CategoryChip("17–18 oct.")
             }
 
             Spacer(Modifier.height(20.dp))

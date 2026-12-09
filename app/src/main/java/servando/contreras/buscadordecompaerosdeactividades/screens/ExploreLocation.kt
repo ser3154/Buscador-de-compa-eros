@@ -90,6 +90,9 @@ private fun ObservePlanLocation(
             val providers = listOfNotNull(LocationManager.GPS_PROVIDER.takeIf { fine }, LocationManager.NETWORK_PROVIDER)
             for (provider in providers.filter { it in manager.allProviders }) {
                 try {
+                    manager.getLastKnownLocation(provider)?.let { last ->
+                        fixes[provider] = last
+                    }
                     manager.requestLocationUpdates(provider, 5_000L, 10f, listener, Looper.getMainLooper())
                 } catch (_: SecurityException) {
                     // El permiso puede cambiar mientras se registra el proveedor.
@@ -97,11 +100,19 @@ private fun ObservePlanLocation(
                     // El proveedor dejó de estar disponible.
                 }
             }
+            publish()
         }
         onPauseOrDispose {
             active = false
             manager?.removeUpdates(listener)
             report(null)
+        }
+    }
+    val prefs = remember(context) { context.getSharedPreferences("location_prompt", 0) }
+    LaunchedEffect(needsPermission) {
+        if (needsPermission && !prefs.getBoolean("asked", false)) {
+            prefs.edit().putBoolean("asked", true).apply()
+            launcher.launch(arrayOf(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION))
         }
     }
     if (needsPermission) permissionButton { launcher.launch(arrayOf(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION)) }

@@ -27,7 +27,7 @@ class RoomAmigosRepository(private val db: AppDatabase) : AmigosRepository {
         val perfil = usuarioDao.buscarPorUsuario(Filtro.usuario(usuario)) ?: return ResultadoBusqueda.NoExiste
         val cuenta = userDao.findByEmail(perfil.correo) ?: return ResultadoBusqueda.NoExiste
         return ResultadoBusqueda.Encontrada(
-            PersonaEncontrada(perfil.nombreCompleto.ifBlank { cuenta.fullName }, perfil.usuario, perfil.correo)
+            PersonaEncontrada(perfil.nombreCompleto.ifBlank { cuenta.fullName }, perfil.usuario, perfil.correo, perfil.ciudad)
         )
     }
 

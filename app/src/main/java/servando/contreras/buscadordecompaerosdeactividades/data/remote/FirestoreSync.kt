@@ -1,27 +1,18 @@
 package servando.contreras.buscadordecompaerosdeactividades.data.remote
 
-import com.google.firebase.firestore.GeoPoint
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.net.Uri
-import android.util.Base64
-import com.google.firebase.firestore.DocumentSnapshot
-import com.google.firebase.firestore.SetOptions
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
-import java.io.File
 import android.util.Log
 import androidx.room.withTransaction
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FieldPath
-import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.GeoPoint
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -29,17 +20,21 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import servando.contreras.buscadordecompaerosdeactividades.data.local.AppDatabase
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.ActivityEntity
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.ActivityParticipation
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.ParticipationRequestEntity
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.UserEntity
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthUser
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationState
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationStatus
 
+/** Escucha cambios de actividades y solicitudes en Firestore y mantiene actualizada la caché de Room. */
 class FirestoreSync(
     private val context: Context,
     private val db: AppDatabase,
+    private val participacionNube: ParticipacionNubeSync,
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) {
@@ -47,6 +42,7 @@ class FirestoreSync(
     private val activityDao = db.activityDao()
     private val requestDao = db.participationRequestDao()
     private var job: Job? = null
+    private var correoActivo: String? = null
 
     private val yaCompletados = mutableSetOf<String>()
 
@@ -62,8 +58,10 @@ class FirestoreSync(
     }
 
     fun start(scope: CoroutineScope) {
-        if (job?.isActive == true) return
         val miCorreo = auth.currentUser?.email?.trim()?.lowercase() ?: return
+        if (job?.isActive == true && correoActivo == miCorreo) return
+        stop()
+        correoActivo = miCorreo
         val actividades = firestore.collection(ACTIVIDADES)
         val solicitudes = firestore.collection(SOLICITUDES)
         job = scope.launch {
@@ -85,6 +83,7 @@ class FirestoreSync(
     fun stop() {
         job?.cancel()
         job = null
+        correoActivo = null
         yaCompletados.clear()
     }
 
@@ -107,6 +106,7 @@ class FirestoreSync(
     }
 
     private suspend fun aplicar(e: Estado, miCorreo: String) = db.withTransaction {
+        val yo = userDao.findByEmail(miCorreo)
         val actividades = e.docsActividades
         for (d in actividades.values) {
             val creadorCorreo = d.getString("creatorEmail")?.trim()?.lowercase()
@@ -133,22 +133,35 @@ class FirestoreSync(
                 requiresApproval = d.getBoolean("requiresApproval") ?: false,
                 isPublic = d.getBoolean("isPublic") ?: true,
                 priceRange = d.getString("priceRange").orEmpty(),
-                imageUri = imagenLocal(d, existente?.imageUri),
+                imageUri = ActivityPhotoCodec.decodeToLocalFile(
+                    context,
+                    d.id,
+                    d.getString("imageBase64"),
+                    existente?.imageUri
+                ),
                 remoteId = d.id
             )
             if (existente == null) activityDao.insert(entidad) else activityDao.update(entidad)
         }
-        if (e.actividades.none { it.metadata.isFromCache }) {
-            activityDao.remoteIds().filter { it !in actividades.keys }.forEach { activityDao.deleteByRemoteId(it) }
+        if (e.actividades.none { it.metadata.isFromCache || it.metadata.hasPendingWrites() }) {
+            // Solo limpiamos actividades públicas o de la cuenta activa para no borrar privadas de otra cuenta local.
+            for (remoteId in activityDao.remoteIds()) {
+                if (remoteId in actividades.keys) continue
+                val local = activityDao.findByRemoteId(remoteId) ?: continue
+                if (local.isPublic || (yo != null && local.creatorId == yo.id)) {
+                    activityDao.deleteByRemoteId(remoteId)
+                }
+            }
         }
 
         val vistas = mutableSetOf<Pair<Int, Int>>()
         for (d in e.docsSolicitudes.values) {
             val actividad = d.getString("activityId")?.let { activityDao.findByRemoteId(it) } ?: continue
             val correo = d.getString("requesterEmail")?.trim()?.lowercase() ?: continue
+            val nombre = d.getString("requesterName").orEmpty()
             val solicitanteId = asegurarUsuario(
                 correo,
-                d.getString("requesterName").orEmpty(),
+                nombre,
                 d.getString("requesterNickname").orEmpty(),
                 actualizarNombres = correo != miCorreo
             )
@@ -167,13 +180,35 @@ class FirestoreSync(
             } else {
                 requestDao.updateFromRemote(existente.id, estado, creada)
             }
+            if (estado == ParticipationStatus.ACCEPTED.name) {
+                val nombreParticipante = nombre.trim().ifBlank {
+                    userDao.findById(solicitanteId)?.fullName?.trim().orEmpty()
+                }
+                requestDao.upsertParticipation(
+                    ActivityParticipation(
+                        activityId = actividad.id,
+                        userId = solicitanteId,
+                        name = nombreParticipante,
+                        state = "PARTICIPANT"
+                    )
+                )
+            } else {
+                requestDao.deleteParticipation(actividad.id, solicitanteId)
+            }
             vistas += actividad.id to solicitanteId
         }
-        if (e.solicitudes.none { it.metadata.isFromCache }) {
+        if (yo != null && e.solicitudes.none { it.metadata.isFromCache || it.metadata.hasPendingWrites() }) {
+            // Solo eliminamos de la caché las solicitudes que pertenecen a la cuenta que terminó de sincronizar.
             requestDao.all()
                 .filter { (it.activityId to it.requesterId) !in vistas }
-                .filter { activityDao.findById(it.activityId)?.remoteId != null }
-                .forEach { requestDao.deleteRequest(it.id) }
+                .forEach { fila ->
+                    val actividad = activityDao.findById(fila.activityId)
+                    val perteneceAMiCuenta = fila.requesterId == yo.id || actividad?.creatorId == yo.id
+                    if (perteneceAMiCuenta && actividad?.remoteId != null) {
+                        requestDao.deleteParticipation(fila.activityId, fila.requesterId)
+                        requestDao.deleteRequest(fila.id)
+                    }
+                }
         }
     }
 
@@ -192,7 +227,7 @@ class FirestoreSync(
             if (d.contains("creatorEmail") && d.contains("requesterName")) continue
             if (!yaCompletados.add("solicitud/${d.id}")) continue
             val actividad = d.getString("activityId")?.let { activityDao.findByRemoteId(it) } ?: continue
-            publicarSolicitud(actividad.id, yo.id)
+            participacionNube.publicarSolicitud(actividad.id, yo.id)
         }
 
         for (d in e.docsActividades.values) {
@@ -204,7 +239,7 @@ class FirestoreSync(
                 .forEach { r ->
                     val correo = userDao.findById(r.requesterId)?.email?.trim()?.lowercase() ?: return@forEach
                     if (correo !in conLugar && yaCompletados.add("lugar/${d.id}/$correo")) {
-                        publicarParticipacion(actividad.id, r.requesterId)
+                        participacionNube.publicarParticipacion(actividad.id, r.requesterId)
                     }
                 }
         }
@@ -275,46 +310,13 @@ class FirestoreSync(
             "isPublic" to a.isPublic,
             "priceRange" to a.priceRange
         )
-        withContext(Dispatchers.IO) { imagenABase64(a.imageUri) }?.let { datos["imageBase64"] = it }
-        // merge: si en este dispositivo no está el archivo, no borra la foto que ya está en la nube
+        withContext(Dispatchers.IO) { ActivityPhotoCodec.encodeToBase64(a.imageUri) }?.let {
+            datos["imageBase64"] = it
+        }
+        // merge: si en este celular no está el archivo, no borra la foto que ya está en la nube
         firestore.collection(ACTIVIDADES).document(remoteId)
             .set(datos, SetOptions.merge())
             .addOnFailureListener { Log.w(TAG, "publicarActividad", it) }
-    }
-
-    suspend fun publicarParticipacion(activityLocalId: Int, userLocalId: Int) {
-        val a = activityDao.findById(activityLocalId) ?: return
-        val remoteId = a.remoteId ?: return
-        val persona = userDao.findById(userLocalId) ?: return
-        val correo = persona.email.trim().lowercase()
-        val r = requestDao.findByActivityAndRequester(activityLocalId, userLocalId)
-        val valor: Any = if (r?.status == ParticipationStatus.ACCEPTED.name) persona.fullName.trim()
-        else FieldValue.delete()
-        firestore.collection(ACTIVIDADES).document(remoteId)
-            .update(FieldPath.of(PARTICIPANTES, correo), valor)
-            .addOnFailureListener { Log.w(TAG, "publicarParticipacion", it) }
-    }
-
-    suspend fun publicarSolicitud(activityLocalId: Int, requesterLocalId: Int) {
-        val a = activityDao.findById(activityLocalId) ?: return
-        val remoteId = a.remoteId ?: return
-        val solicitante = userDao.findById(requesterLocalId) ?: return
-        val correo = solicitante.email.trim().lowercase()
-        val creador = a.creatorId?.let { userDao.findById(it) }?.email?.trim()?.lowercase() ?: return
-        val r = requestDao.findByActivityAndRequester(activityLocalId, requesterLocalId)
-        val ref = firestore.collection(SOLICITUDES).document("${remoteId}_$correo")
-        val tarea = if (r == null) ref.delete() else ref.set(
-            mapOf(
-                "activityId" to remoteId,
-                "requesterEmail" to correo,
-                "creatorEmail" to creador,
-                "requesterName" to solicitante.fullName,
-                "requesterNickname" to solicitante.nickname,
-                "status" to r.status,
-                "createdAtMillis" to r.createdAtMillis
-            )
-        )
-        tarea.addOnFailureListener { Log.w(TAG, "publicarSolicitud", it) }
     }
 
     suspend fun eliminarActividad(remoteId: String) {
@@ -333,44 +335,6 @@ class FirestoreSync(
 
     suspend fun remoteIdDe(localId: Int): String? = activityDao.findById(localId)?.remoteId
     suspend fun existe(localId: Int): Boolean = activityDao.findById(localId) != null
-    suspend fun solicitudDe(requestId: Int): Pair<Int, Int>? =
-        requestDao.findById(requestId)?.let { it.activityId to it.requesterId }
-
-
-    private fun imagenABase64(uriTexto: String?): String? {
-        val ruta = uriTexto?.let { Uri.parse(it).path } ?: return null
-        if (!File(ruta).exists()) return null
-
-        val limites = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(ruta, limites)
-        var muestreo = 1
-        while (limites.outWidth / muestreo > 1024 || limites.outHeight / muestreo > 1024) muestreo *= 2
-        val bitmap = BitmapFactory.decodeFile(
-            ruta, BitmapFactory.Options().apply { inSampleSize = muestreo }
-        ) ?: return null
-
-        var calidad = 75
-        var bytes: ByteArray
-        do {
-            val salida = ByteArrayOutputStream()
-            bitmap.compress(Bitmap.CompressFormat.JPEG, calidad, salida)
-            bytes = salida.toByteArray()
-            calidad -= 15
-        } while (bytes.size > 500_000 && calidad > 10)
-        if (bytes.size > 500_000) return null
-        return Base64.encodeToString(bytes, Base64.NO_WRAP)
-    }
-
-    private fun imagenLocal(d: DocumentSnapshot, actual: String?): String? {
-        if (actual != null && File(Uri.parse(actual).path.orEmpty()).exists()) return actual
-        val base64 = d.getString("imageBase64") ?: return actual
-        return runCatching {
-            val carpeta = File(context.filesDir, "activity_photos").apply { mkdirs() }
-            val archivo = File(carpeta, "${d.id}.jpg")
-            archivo.writeBytes(Base64.decode(base64, Base64.DEFAULT))
-            Uri.fromFile(archivo).toString()
-        }.getOrDefault(actual)
-    }
 
     private companion object {
         const val TAG = "FirestoreSync"

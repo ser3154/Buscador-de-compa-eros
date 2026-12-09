@@ -118,14 +118,14 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        private val MIGRATION_8_9 = object : Migration(8, 9) {
+        internal val MIGRATION_8_9 = object : Migration(8, 9) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE activities ADD COLUMN latitude REAL")
-                db.execSQL("ALTER TABLE activities ADD COLUMN longitude REAL")
+                db.agregarColumnaSiFalta("activities", "latitude", "REAL")
+                db.agregarColumnaSiFalta("activities", "longitude", "REAL")
             }
         }
 
-        private val MIGRATION_9_10 = object : Migration(9, 10) {
+        internal val MIGRATION_9_10 = object : Migration(9, 10) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS `amistades` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `deUsuarioId` INTEGER NOT NULL, `paraUsuarioId` INTEGER NOT NULL, `deUsuario` TEXT NOT NULL, `paraUsuario` TEXT NOT NULL, `estado` TEXT NOT NULL, `creadaMillis` INTEGER NOT NULL, `actualizadaMillis` INTEGER NOT NULL, FOREIGN KEY(`deUsuarioId`) REFERENCES `users`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`paraUsuarioId`) REFERENCES `users`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )")
                 db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_amistades_deUsuarioId_paraUsuarioId` ON `amistades` (`deUsuarioId`, `paraUsuarioId`)")

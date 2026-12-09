@@ -1,8 +1,11 @@
 package servando.contreras.buscadordecompaerosdeactividades.data.repository
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.ActividadDao
@@ -29,16 +32,26 @@ class MisActividadesRepositorio(
 
     private data class MisPlanes(val miNombre: String, val filas: List<MiActividadFila>)
 
+    // Reloj por minuto para mover actividades de «próximas» a «pasadas» aunque la pantalla siga abierta.
+    private val relojActual: Flow<LocalDateTime> = flow {
+        while (true) {
+            emit(LocalDateTime.now())
+            delay(60_000L)
+        }
+    }
+
     private val misPlanes: Flow<MisPlanes?> = sesion.currentUser.flatMapLatest { cuenta ->
         if (cuenta == null) flowOf(null)
         else actividadDao.observarMisActividades(cuenta.id).map { MisPlanes(cuenta.fullName, it) }
     }
 
-    override val historial: Flow<List<PastActivity>> = misPlanes.map { planes ->
-        if (planes == null) return@map emptyList()
-        val ahora = LocalDateTime.now()
+    override val historial: Flow<List<PastActivity>> = combine(misPlanes, relojActual) { planes, ahora ->
+        if (planes == null) return@combine emptyList()
         planes.filas
-            .filter { it.estado != ESTADO_PENDIENTE && fechaDe(it).isBefore(ahora) }
+            .filter {
+                (it.estado == ESTADO_ORGANIZADOR || it.estado == ESTADO_ACEPTADA) &&
+                    fechaDe(it).isBefore(ahora)
+            }
             .map { fila ->
                 PastActivity(
                     activityId = fila.actividadId,
@@ -52,9 +65,8 @@ class MisActividadesRepositorio(
             .sortedByDescending { it.date }
     }
 
-    override val proximas: Flow<List<UpcomingActivity>> = misPlanes.map { planes ->
-        if (planes == null) return@map emptyList()
-        val ahora = LocalDateTime.now()
+    override val proximas: Flow<List<UpcomingActivity>> = combine(misPlanes, relojActual) { planes, ahora ->
+        if (planes == null) return@combine emptyList()
         planes.filas
             .filter { !fechaDe(it).isBefore(ahora) }
             .map { fila ->
@@ -89,6 +101,7 @@ class MisActividadesRepositorio(
 
     private companion object {
         const val ESTADO_ORGANIZADOR = "ORGANIZER"
+        const val ESTADO_ACEPTADA = "ACCEPTED"
         const val ESTADO_PENDIENTE = "PENDING"
     }
 }

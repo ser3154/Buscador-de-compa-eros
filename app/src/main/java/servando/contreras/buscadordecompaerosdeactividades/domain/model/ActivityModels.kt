@@ -37,10 +37,19 @@ data class AvailableActivity(
     val distance: String,
     val organizerName: String,
     val occupiedSpots: Int,
-    val maxParticipants: Int
+    val maxParticipants: Int,
+    val requiresApproval: Boolean = false
 )
+
+enum class SyncStatus(val label: String) {
+    LOCAL("Guardado en el dispositivo"),
+    PENDING_SYNC("Pendiente de sincronizar"),
+    CONFIRMED("Confirmado"),
+    REJECTED("Rechazado")
+}
 
 data class RequestFeedback(
     val message: String,
-    val isError: Boolean = false
+    val isError: Boolean = false,
+    val syncStatus: SyncStatus = if (isError) SyncStatus.REJECTED else SyncStatus.LOCAL
 )
