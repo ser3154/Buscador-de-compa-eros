@@ -31,7 +31,8 @@ fun ExploreRoute(
         userName = perfil?.fullName ?: usuario?.fullName.orEmpty(),
         onNewActivity = onNewActivity,
         onActivityClick = onOpenActivity,
-        city = perfil?.city.orEmpty()
+        city = perfil?.city.orEmpty(),
+        photoUri = perfil?.photoUri ?: usuario?.photoUri
     )
 }
 

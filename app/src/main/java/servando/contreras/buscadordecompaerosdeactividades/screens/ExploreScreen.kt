@@ -40,10 +40,12 @@ fun ExploreScreen(
     userName: String,
     onNewActivity: () -> Unit,
     onActivityClick: (Int) -> Unit,
-    city: String = ""
+    city: String = "",
+    photoUri: String? = null
 ){
     var search by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Todo") }
+    val profilePhoto = rememberProfilePhoto(photoUri)
 
     val categories = ActivityCategories.filter
     Scaffold(
@@ -98,7 +100,16 @@ fun ExploreScreen(
                         .background(CoincideSoft),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(initialsOf(userName).ifEmpty { "?" }, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = CoincideTeal)
+                    if (profilePhoto != null) {
+                        Image(
+                            bitmap = profilePhoto,
+                            contentDescription = "Foto de perfil",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Text(initialsOf(userName).ifEmpty { "?" }, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = CoincideTeal)
+                    }
                 }
             }
 
@@ -152,7 +163,7 @@ fun ExploreScreen(
                 val from = origin
                 activities.filter { activity ->
                     (selectedCategory == "Todo" || activity.category == selectedCategory) &&
-                        activity.title.contains(search.trim(), ignoreCase = true)
+                            activity.title.contains(search.trim(), ignoreCase = true)
                 }.map { activity ->
                     activity to distanceMeters(from, activity.meetingPoint)
                 }.sortedBy { it.second ?: Float.POSITIVE_INFINITY }
@@ -162,7 +173,7 @@ fun ExploreScreen(
             Spacer(Modifier.height(2.dp))
             Text(
                 "${filteredActivities.size} ${if (filteredActivities.size == 1) "plan" else "planes"}" +
-                    if (filteredActivities.any { it.second != null }) " · por distancia" else "",
+                        if (filteredActivities.any { it.second != null }) " · por distancia" else "",
                 fontSize = 14.sp,
                 color = CoincideHint
             )
