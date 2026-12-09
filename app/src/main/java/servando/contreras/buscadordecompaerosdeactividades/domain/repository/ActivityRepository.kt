@@ -1,5 +1,6 @@
 package servando.contreras.buscadordecompaerosdeactividades.domain.repository
 
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.MeetingPoint
 import kotlinx.coroutines.flow.Flow
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ActivityItem
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.AvailableActivity
@@ -23,7 +24,7 @@ interface ActivityRepository {
 
     suspend fun join(activityId: Int, userId: Int, userName: String)
     suspend fun leave(activityId: Int, userId: Int)
-    suspend fun edit(activityId: Int, userId: Int, title: String, description: String, place: String): Boolean
+    suspend fun edit(activityId: Int, userId: Int, title: String, description: String, place: String, meetingPoint: MeetingPoint?): Boolean
     suspend fun delete(activityId: Int, userId: Int)
     suspend fun create(data: NewActivityData, organizer: String, creatorId: Int?)
     suspend fun requestParticipation(activityId: Int, requesterId: Int): RequestFeedback

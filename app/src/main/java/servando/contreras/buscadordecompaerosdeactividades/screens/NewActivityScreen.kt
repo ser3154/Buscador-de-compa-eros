@@ -1,5 +1,7 @@
 package servando.contreras.buscadordecompaerosdeactividades.screens
 
+import servando.contreras.buscadordecompaerosdeactividades.components.MeetingPointPicker
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.MeetingPoint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -67,7 +69,9 @@ fun NewActivityScreen(
     var name by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
+    var point by rememberSaveable { mutableStateOf<MeetingPoint?>(null) }
     var place by rememberSaveable { mutableStateOf("") }
+    var locating by remember(place) { mutableStateOf(false) }
     var showErrors by rememberSaveable { mutableStateOf(false) }
     var dateEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
     var minutesOfDay by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -340,11 +344,18 @@ fun NewActivityScreen(
         CoincideTextField(
             label = "Lugar",
             value = place,
-            onValueChange = { place = Filtro.lugar(it, 80) },
+            onValueChange = {
+                val updatedPlace = Filtro.lugar(it, 80)
+                if (updatedPlace.trim() != place.trim()) point = null
+                place = updatedPlace
+            },
             placeholder = "Parque del Retiro, entrada Alfonso XII",
             isError = showErrors && placeError != null,
             helper = if (showErrors) placeError else null
         )
+        key(place) {
+            MeetingPointPicker(point, place.isNotBlank(), locating, { locating = it }) { point = it }
+        }
 
         Spacer(Modifier.height(20.dp))
         Box(Modifier.fillMaxWidth().height(1.dp).background(CoincideBorder))
@@ -385,7 +396,7 @@ fun NewActivityScreen(
 
 
         Spacer(Modifier.height(24.dp))
-        PrimaryButton("Publicar actividad", onClick = {
+        PrimaryButton("Publicar actividad", enabled = !locating, onClick = {
             showErrors = true
             if (allValid && selectedDateTime != null && maxParticipants != null) {
                 val cost = price.toIntOrNull()?.takeIf { it > 0 }?.let { "\$$it MXN" }.orEmpty()
@@ -396,6 +407,7 @@ fun NewActivityScreen(
                         description = description.trim(),
                         dateTime = selectedDateTime,
                         place = place.trim(),
+                        meetingPoint = point,
                         maxParticipants = maxParticipants,
                         requiresApproval = requiresApproval,
                         isPublic = isPublic,

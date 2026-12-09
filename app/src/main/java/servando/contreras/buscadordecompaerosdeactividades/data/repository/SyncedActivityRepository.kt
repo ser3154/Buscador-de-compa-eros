@@ -1,5 +1,6 @@
 package servando.contreras.buscadordecompaerosdeactividades.data.repository
 
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.MeetingPoint
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import servando.contreras.buscadordecompaerosdeactividades.data.remote.FirestoreSync
@@ -19,8 +20,8 @@ class SyncedActivityRepository(
         sync.publicarActividad(id)
     }
 
-    override suspend fun edit(activityId: Int, userId: Int, title: String, description: String, place: String): Boolean {
-        if (!local.edit(activityId, userId, title, description, place)) return false
+    override suspend fun edit(activityId: Int, userId: Int, title: String, description: String, place: String, meetingPoint: MeetingPoint?): Boolean {
+        if (!local.edit(activityId, userId, title, description, place, meetingPoint)) return false
         try {
             sync.publicarActividad(activityId)
         } catch (e: CancellationException) {

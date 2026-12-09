@@ -1,5 +1,6 @@
 package servando.contreras.buscadordecompaerosdeactividades.viewmodel
 
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.MeetingPoint
 import android.app.Application
 import kotlinx.coroutines.CancellationException
 import androidx.lifecycle.AndroidViewModel
@@ -105,7 +106,7 @@ class ActivityViewModel(app: Application) : AndroidViewModel(app) {
         if (_editState.value != ActivityEditState.Saving) _editState.value = ActivityEditState.Idle
     }
 
-    fun edit(id: Int, userId: Int?, title: String, description: String, place: String) {
+    fun edit(id: Int, userId: Int?, title: String, description: String, place: String, meetingPoint: MeetingPoint?) {
         if (_editState.value == ActivityEditState.Saving) return
         if (userId == null) {
             _editState.value = ActivityEditState.Error("Inicia sesion para guardar los cambios.")
@@ -114,7 +115,7 @@ class ActivityViewModel(app: Application) : AndroidViewModel(app) {
         _editState.value = ActivityEditState.Saving
         viewModelScope.launch {
             _editState.value = try {
-                if (activityRepository.edit(id, userId, title, description, place)) ActivityEditState.Saved
+                if (activityRepository.edit(id, userId, title, description, place, meetingPoint)) ActivityEditState.Saved
                 else ActivityEditState.Error("La actividad ya no existe o ya no puedes editarla.")
             } catch (e: CancellationException) {
                 throw e

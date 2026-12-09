@@ -39,8 +39,8 @@ interface ActivityDao {
     @Query("DELETE FROM activity_participation WHERE activityId = :id AND userId = :userId")
     suspend fun leave(id: Int, userId: Int)
 
-    @Query("UPDATE activities SET title = :title, description = :description, place = :place WHERE id = :id AND creatorId = :userId")
-    suspend fun edit(id: Int, userId: Int, title: String, description: String, place: String): Int
+    @Query("UPDATE activities SET title = :title, description = :description, place = :place, latitude = :latitude, longitude = :longitude WHERE id = :id AND creatorId = :userId")
+    suspend fun edit(id: Int, userId: Int, title: String, description: String, place: String, latitude: Double?, longitude: Double?): Int
 
     @Query("DELETE FROM activities WHERE id = :id AND creatorId = :userId")
     suspend fun delete(id: Int, userId: Int)

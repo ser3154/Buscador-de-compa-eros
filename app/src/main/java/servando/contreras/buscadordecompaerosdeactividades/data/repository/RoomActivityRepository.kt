@@ -1,5 +1,6 @@
 package servando.contreras.buscadordecompaerosdeactividades.data.repository
 
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.MeetingPoint
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -112,8 +113,8 @@ class RoomActivityRepository(private val database: AppDatabase) : ActivityReposi
         }
     }
 
-    override suspend fun edit(activityId: Int, userId: Int, title: String, description: String, place: String): Boolean {
-        return activityDao.edit(activityId, userId, title, description, place) == 1
+    override suspend fun edit(activityId: Int, userId: Int, title: String, description: String, place: String, meetingPoint: MeetingPoint?): Boolean {
+        return activityDao.edit(activityId, userId, title, description, place, meetingPoint?.latitude, meetingPoint?.longitude) == 1
     }
 
     override suspend fun delete(activityId: Int, userId: Int) {
@@ -135,6 +136,8 @@ class RoomActivityRepository(private val database: AppDatabase) : ActivityReposi
                 description = data.description,
                 dateTimeMillis = dateTimeMillis,
                 place = data.place,
+                latitude = data.meetingPoint?.latitude,
+                longitude = data.meetingPoint?.longitude,
                 organizerName = organizer,
                 maxParticipants = data.maxParticipants,
                 confirmed = organizer,
@@ -166,7 +169,8 @@ class RoomActivityRepository(private val database: AppDatabase) : ActivityReposi
         dateTimeMillis = dateTimeMillis,
         place = place,
         distance = distance,
-        isOrganizer = isOrganizer
+        isOrganizer = isOrganizer,
+        meetingPoint = meetingPoint
     )
 
     private fun RequestRow.toDomain() = ParticipationRequest(

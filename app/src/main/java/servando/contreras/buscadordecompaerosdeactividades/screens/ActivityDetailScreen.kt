@@ -1,5 +1,7 @@
 package servando.contreras.buscadordecompaerosdeactividades.screens
 
+import servando.contreras.buscadordecompaerosdeactividades.components.MeetingPointPicker
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.MeetingPoint
 import servando.contreras.buscadordecompaerosdeactividades.viewmodel.ActivityEditState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
@@ -45,7 +47,7 @@ import servando.contreras.buscadordecompaerosdeactividades.utilities.Filtro
 fun ActivityDetailScreen(activity: ActivityItem?, onBack: () -> Unit,
     onJoin: () -> Unit, onLeave: () -> Unit, onDelete: () -> Unit,
     editState: ActivityEditState, onResetEdit: () -> Unit,
-    onEdit: (String, String, String) -> Unit) {
+    onEdit: (String, String, String, MeetingPoint?) -> Unit) {
 
     Column(
         modifier = Modifier
@@ -76,7 +78,7 @@ fun ActivityDetailScreen(activity: ActivityItem?, onBack: () -> Unit,
 @Composable
 private fun ActivityDetailContent(activity: ActivityItem, onJoin: () -> Unit, onLeave: () -> Unit,
     onDelete: () -> Unit, editState: ActivityEditState, onResetEdit: () -> Unit,
-    onEdit: (String, String, String) -> Unit) {
+    onEdit: (String, String, String, MeetingPoint?) -> Unit) {
 
     var editing by rememberSaveable { mutableStateOf(false) }
     val saving = editState == ActivityEditState.Saving
@@ -154,7 +156,9 @@ private fun ActivityDetailContent(activity: ActivityItem, onJoin: () -> Unit, on
     if (editing) {
         var title by rememberSaveable { mutableStateOf(activity.title) }
         var description by rememberSaveable { mutableStateOf(activity.description) }
+        var point by rememberSaveable { mutableStateOf<MeetingPoint?>(activity.meetingPoint) }
         var place by rememberSaveable { mutableStateOf(activity.place) }
+        var locating by remember(place) { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { if (!saving) editing = false },
             title = { Text("Editar actividad") },
@@ -164,17 +168,23 @@ private fun ActivityDetailContent(activity: ActivityItem, onJoin: () -> Unit, on
                         label = { Text("Nombre") }, supportingText = { Text("${title.length}/60") })
                     OutlinedTextField(description, { description = Filtro.textoLibre(it, 300) }, enabled = !saving,
                         label = { Text("Descripción") }, supportingText = { Text("${description.length}/300") })
-                    OutlinedTextField(place, { place = Filtro.lugar(it, 80) }, enabled = !saving,
-                        label = { Text("Lugar") }, supportingText = { Text("${place.length}/80") })
+                    OutlinedTextField(place, {
+                        val nuevo = Filtro.lugar(it, 80)
+                        if (nuevo.trim() != place.trim()) point = null
+                        place = nuevo
+                    }, enabled = !saving, label = { Text("Lugar") }, supportingText = { Text("${place.length}/80") })
+                    key(place, saving) {
+                        MeetingPointPicker(point, !saving && place.isNotBlank(), locating, { locating = it }) { point = it }
+                    }
                     if (editState is ActivityEditState.Error) {
                         Text(editState.message, color = MaterialTheme.colorScheme.error)
                     }
                 }
             },
             confirmButton = {
-                TextButton(enabled = !saving && title.isNotBlank() && description.isNotBlank() && place.isNotBlank(),
+                TextButton(enabled = !saving && !locating && title.isNotBlank() && description.isNotBlank() && place.isNotBlank(),
                     onClick = {
-                        onEdit(title.trim(), description.trim(), place.trim())
+                        onEdit(title.trim(), description.trim(), place.trim(), point)
                     }
                 ) { Text(if (saving) "Guardando…" else "Guardar cambios") }
             },
@@ -258,7 +268,10 @@ private fun ActivityDetailsCard(activity: ActivityItem) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         ActivityInfoRow(Icons.Default.DateRange, "Cuándo nos vemos", "${activity.date} · ${activity.time}")
-        ActivityInfoRow(Icons.Default.Place, "Punto de encuentro", "${activity.place} · ${activity.distance}")
+        ActivityInfoRow(Icons.Default.Place, "Punto de encuentro", activity.place)
+        activity.meetingPoint?.let { point ->
+            ActivityInfoRow(Icons.Default.Place, "Coordenadas del encuentro", point.displayText())
+        }
         ActivityInfoRow(Icons.Default.Info, "Costo aproximado por persona", activity.priceRange)
         ActivityInfoRow(Icons.Default.Person,
             "Participación",

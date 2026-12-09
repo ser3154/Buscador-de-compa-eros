@@ -194,6 +194,7 @@ fun CalendarScreen(
                     PlanningAction("Explorar actividades", onExplore)
                 }
             } else {
+                val origin = currentPlanOrigin(selectedPlans.any { it.meetingPoint != null })
                 selectedPlans.forEach { plan ->
                     PlanningCard {
                         val dateLabel = selectedDate
@@ -202,7 +203,7 @@ fun CalendarScreen(
                         Text("$dateLabel · ${plan.time}", color = PlanningColors.teal, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         Text(plan.title, color = PlanningColors.ink, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
                         Text(
-                            if (plan.distance.isNotBlank()) "${plan.place} · ${plan.distance}" else plan.place,
+                            placeWithDistance(plan.place, distanceMeters(origin, plan.meetingPoint)),
                             color = PlanningColors.muted,
                             fontSize = 16.sp
                         )
