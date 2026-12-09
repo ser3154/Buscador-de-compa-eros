@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -64,6 +65,8 @@ import servando.contreras.buscadordecompaerosdeactividades.utilities.Filtro
 import servando.contreras.buscadordecompaerosdeactividades.viewmodel.AmigosUiState
 import servando.contreras.buscadordecompaerosdeactividades.viewmodel.AmigosViewModel
 import servando.contreras.buscadordecompaerosdeactividades.viewmodel.EstadoBusqueda
+import servando.contreras.buscadordecompaerosdeactividades.components.LocalFotosPorNombre
+import servando.contreras.buscadordecompaerosdeactividades.components.rememberProfilePhoto
 
 private enum class FriendsTab { FRIENDS, REQUESTS, MET }
 
@@ -252,7 +255,7 @@ private fun FriendsList(friends: List<Amistad>, busyIds: Set<Int>, onStartRemove
     }
     friends.forEach { amistad ->
         PlanningCard {
-            PersonRow(amistad.nombre, amistad.usuario)
+            PersonRow(amistad.nombre, amistad.usuario, amistad.fotoUri)
             PlanningAction(
                 label = if (amistad.id in busyIds) "Quitando..." else "Quitar de amigos",
                 onClick = { if (amistad.id !in busyIds) onStartRemove(amistad) },
@@ -277,7 +280,7 @@ private fun RequestsList(
     received.forEach { amistad ->
         val busy = amistad.id in busyIds
         PlanningCard {
-            PersonRow(amistad.nombre, amistad.usuario)
+            PersonRow(amistad.nombre, amistad.usuario, amistad.fotoUri)
             PlanningAction(if (busy) "Guardando..." else "Aceptar", { if (!busy) onAccept(amistad.id) }, primary = true)
             PlanningAction("Rechazar", { if (!busy) onRemove(amistad.id) }, outlined = true)
         }
@@ -299,6 +302,7 @@ private fun RequestsList(
 
 @Composable
 private fun PeopleMetList(people: List<String>) {
+    val fotos = LocalFotosPorNombre.current
     Text("Personas con las que coincidiste en tus planes.", color = PlanningColors.muted, fontSize = 16.sp, lineHeight = 23.sp)
     if (people.isEmpty()) {
         EmptyCard("Todavía no hay nadie aquí", "Cuando vayas a tus primeros planes, aquí verás a las personas que conociste.")
@@ -306,18 +310,21 @@ private fun PeopleMetList(people: List<String>) {
     }
     PlanningCard {
         people.forEach { name ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ProfileAvatar(initialsOf(name).ifEmpty { "?" }, null, 36.dp)
-                Text(name, color = PlanningColors.ink, fontSize = 16.sp)
+            key(name) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ProfileAvatar(initialsOf(name).ifEmpty { "?" }, rememberProfilePhoto(fotos[name], 120), 36.dp)
+                    Text(name, color = PlanningColors.ink, fontSize = 16.sp)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun PersonRow(name: String, username: String) {
+private fun PersonRow(name: String, username: String, photoUri: String? = null) {
+    val photo = rememberProfilePhoto(photoUri, 160)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        ProfileAvatar(initialsOf(name).ifEmpty { "?" }, null, 44.dp)
+        ProfileAvatar(initialsOf(name).ifEmpty { "?" }, photo, 44.dp)
         Column(Modifier.weight(1f)) {
             Text(
                 name, color = PlanningColors.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,

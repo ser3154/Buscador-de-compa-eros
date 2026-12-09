@@ -4,7 +4,10 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.UserEntity
+
+data class FotoNombre(val nombre: String, val foto: String)
 
 @Dao
 interface UserDao {
@@ -22,4 +25,17 @@ interface UserDao {
 
     @Query("UPDATE users SET fullName = :fullName, nickname = :nickname WHERE email = :email")
     suspend fun updateNames(email: String, fullName: String, nickname: String)
+
+    @Query("UPDATE users SET photoUri = :uri WHERE email = :email")
+    suspend fun updatePhoto(email: String, uri: String?)
+
+    @Query(
+        """
+        SELECT u.fullName AS nombre, COALESCE(p.fotoUri, u.photoUri) AS foto
+        FROM users u LEFT JOIN usuarios p ON p.correo = u.email
+        WHERE COALESCE(p.fotoUri, u.photoUri) IS NOT NULL
+          AND COALESCE(p.fotoUri, u.photoUri) != ''
+        """
+    )
+    fun observarFotos(): Flow<List<FotoNombre>>
 }

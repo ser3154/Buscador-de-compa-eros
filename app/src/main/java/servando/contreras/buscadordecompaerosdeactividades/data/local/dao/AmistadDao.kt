@@ -15,7 +15,8 @@ data class AmistadFila(
     val correo: String,
     val estado: String,
     val enviadaPorMi: Boolean,
-    val actualizadaMillis: Long
+    val actualizadaMillis: Long,
+    val fotoUri: String?
 )
 
 @Dao
@@ -25,9 +26,11 @@ interface AmistadDao {
         """
         SELECT a.id, u.id AS personaId, u.fullName AS nombre, u.email AS correo, a.estado, a.actualizadaMillis,
                CASE WHEN a.deUsuarioId = :yo THEN a.paraUsuario ELSE a.deUsuario END AS usuario,
-               (a.deUsuarioId = :yo) AS enviadaPorMi
+               (a.deUsuarioId = :yo) AS enviadaPorMi,
+               COALESCE(p.fotoUri, u.photoUri) AS fotoUri
         FROM amistades a
         INNER JOIN users u ON u.id = CASE WHEN a.deUsuarioId = :yo THEN a.paraUsuarioId ELSE a.deUsuarioId END
+        LEFT JOIN usuarios p ON p.correo = u.email
         WHERE a.deUsuarioId = :yo OR a.paraUsuarioId = :yo
         ORDER BY a.actualizadaMillis DESC
         """

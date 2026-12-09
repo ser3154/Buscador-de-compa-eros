@@ -40,6 +40,7 @@ import servando.contreras.buscadordecompaerosdeactividades.domain.model.Activity
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationState
 import androidx.compose.ui.graphics.ImageBitmap
 import servando.contreras.buscadordecompaerosdeactividades.components.rememberProfilePhoto
+import servando.contreras.buscadordecompaerosdeactividades.data.initialsOf
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.*
 import servando.contreras.buscadordecompaerosdeactividades.utilities.Filtro
 
@@ -92,6 +93,8 @@ private fun ActivityDetailContent(activity: ActivityItem, onJoin: () -> Unit, on
     var showBiometric by remember { mutableStateOf(false) }
 
     val photo = rememberProfilePhoto(activity.imageUri, 900)
+    val fotos = LocalFotosPorNombre.current
+
     ActivityImage(photo, activity.title)
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -104,7 +107,11 @@ private fun ActivityDetailContent(activity: ActivityItem, onJoin: () -> Unit, on
     Text("${activity.date} · ${activity.time}", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = CoincideTeal)
     Spacer(Modifier.height(14.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Avatar(activity.organizerName)
+        ProfileAvatar(
+            initialsOf(activity.organizerName).ifEmpty { "?" },
+            rememberProfilePhoto(fotos[activity.organizerName], 160),
+            38.dp
+        )
         Spacer(Modifier.width(10.dp))
         Column {
             Text(activity.organizerName, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = CoincideDark)
@@ -123,7 +130,20 @@ private fun ActivityDetailContent(activity: ActivityItem, onJoin: () -> Unit, on
     Spacer(Modifier.height(20.dp))
     if (activity.confirmed.isNotEmpty()) {
         Text("Participantes confirmados", fontWeight = FontWeight.Bold, color = CoincideDark)
-        activity.confirmed.forEach { Text(it, color = CoincideDark) }
+        Spacer(Modifier.height(8.dp))
+        activity.confirmed.forEach { name ->
+            key(name) {
+                Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ProfileAvatar(
+                        initialsOf(name).ifEmpty { "?" },
+                        rememberProfilePhoto(fotos[name], 120),
+                        32.dp
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(name, color = CoincideDark)
+                }
+            }
+        }
         Spacer(Modifier.height(16.dp))
     }
     when (activity.participation) {
@@ -245,15 +265,6 @@ private fun ActivityImage(photo: ImageBitmap?, activityTitle: String) {
             modifier = Modifier.fillMaxWidth().height(180.dp).clip(shape)
                 .background(Brush.linearGradient(listOf(CoincideSoft, CoincideTeal)))
         )
-    }
-}
-
-@Composable
-private fun Avatar(name: String, size: Dp = 38.dp) {
-    val initials = name.split(" ").mapNotNull { it.firstOrNull()?.uppercase() }.take(2).joinToString("")
-    Box(modifier = Modifier.size(size).clip(CircleShape).background(CoincideSoft),
-        contentAlignment = Alignment.Center
-    ) { Text(initials, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = CoincideTeal)
     }
 }
 

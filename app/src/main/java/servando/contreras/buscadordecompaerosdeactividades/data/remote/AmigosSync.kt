@@ -27,6 +27,7 @@ import servando.contreras.buscadordecompaerosdeactividades.utilities.Filtro
 
 class AmigosSync(
     private val db: AppDatabase,
+    private val fotos: FotosSync,
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) {
@@ -44,11 +45,22 @@ class AmigosSync(
         job = scope.launch {
             usuarioDao.observarPorCorreo(correo).filterNotNull().first()
             launch { intentar("publicar mi usuario") { publicarMiUsuario(correo) } }
+            launch { intentar("publicar mi foto") { fotos.publicarMiFoto() } }
             combine(
                 snapshots(amistades.whereEqualTo("fromEmail", correo)),
                 snapshots(amistades.whereEqualTo("toEmail", correo))
             ) { enviadas, recibidas -> listOf(enviadas, recibidas) }
-                .collect { intentar("aplicar las amistades") { aplicar(it, correo) } }
+                .collect { snaps ->
+                    intentar("aplicar las amistades") { aplicar(snaps, correo) }
+                    launch {
+                        intentar("bajar fotos de amigos") {
+                            fotos.bajarFotosDe(
+                                snaps.flatMap { it.documents }
+                                    .flatMap { listOfNotNull(it.getString("fromEmail"), it.getString("toEmail")) }
+                            )
+                        }
+                    }
+                }
         }
     }
 

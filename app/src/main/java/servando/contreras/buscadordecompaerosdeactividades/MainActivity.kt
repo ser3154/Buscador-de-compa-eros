@@ -11,9 +11,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
+import servando.contreras.buscadordecompaerosdeactividades.components.LocalFotosPorNombre
 import androidx.fragment.app.FragmentActivity
 import servando.contreras.buscadordecompaerosdeactividades.navigation.AppNavigation
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.BuscadorDeCompañerosDeActividadesTheme
@@ -27,6 +26,8 @@ class MainActivity : FragmentActivity() {
             val ajustesViewModel: AjustesViewModel = viewModel(factory = AjustesViewModel.Factory)
             val ajustes by ajustesViewModel.ajustes.collectAsStateWithLifecycle()
             val darkTheme = ajustes?.modoOscuro ?: isSystemInDarkTheme()
+            val app = application as CoincideApp
+            val fotos by app.fotosPorNombre.collectAsStateWithLifecycle(initialValue = emptyMap())
 
             DisposableEffect(darkTheme) {
                 enableEdgeToEdge(
@@ -37,7 +38,9 @@ class MainActivity : FragmentActivity() {
             }
 
             BuscadorDeCompañerosDeActividadesTheme(darkTheme = darkTheme) {
-                AppNavigation()
+                CompositionLocalProvider(LocalFotosPorNombre provides fotos) {
+                    AppNavigation()
+                }
             }
         }
     }

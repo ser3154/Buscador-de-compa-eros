@@ -10,7 +10,8 @@ data class Amistad(
     val correo: String,
     val estado: EstadoAmistad,
     val enviadaPorMi: Boolean,
-    val fechaMillis: Long
+    val fechaMillis: Long,
+    val fotoUri: String? = null
 )
 
 data class PersonaEncontrada(

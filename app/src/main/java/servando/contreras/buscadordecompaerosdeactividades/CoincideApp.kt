@@ -6,10 +6,13 @@ import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import servando.contreras.buscadordecompaerosdeactividades.data.local.AppDatabase
 import servando.contreras.buscadordecompaerosdeactividades.data.local.AvisosLeidos
 import servando.contreras.buscadordecompaerosdeactividades.data.remote.FirestoreSync
+import servando.contreras.buscadordecompaerosdeactividades.data.remote.FotosSync
 import servando.contreras.buscadordecompaerosdeactividades.data.repository.CoincideRepositorio
 import servando.contreras.buscadordecompaerosdeactividades.data.repository.FirebaseAuthRepository
 import servando.contreras.buscadordecompaerosdeactividades.data.repository.MisActividadesRepositorio
@@ -41,22 +44,28 @@ class CoincideApp : Application() {
     private val baseDeDatos by lazy { AppDatabase.get(this) }
 
     private val roomActivityRepository by lazy { RoomActivityRepository(baseDeDatos) }
-    val firestoreSync: FirestoreSync by lazy { FirestoreSync(this, baseDeDatos) }
+    val fotosSync: FotosSync by lazy { FotosSync(this, baseDeDatos) }
+    val firestoreSync: FirestoreSync by lazy { FirestoreSync(this, baseDeDatos, fotosSync) }
     val activityRepository: ActivityRepository by lazy {
         SyncedActivityRepository(roomActivityRepository, firestoreSync)
     }
     val authRepository: AuthRepository by lazy {
         FirebaseAuthRepository(this, baseDeDatos.userDao(), firestoreSync)
     }
-    val amigosSync: AmigosSync by lazy { AmigosSync(baseDeDatos) }
+    val amigosSync: AmigosSync by lazy { AmigosSync(baseDeDatos, fotosSync) }
     val amigosRepository: AmigosRepository by lazy {
         SyncedAmigosRepository(RoomAmigosRepository(baseDeDatos), amigosSync)
     }
 
     private val repositorio: CoincideRepositorio by lazy { CoincideRepositorio(baseDeDatos) }
     val sessionRepository: SessionRepository by lazy { SesionConCuenta(repositorio, authRepository) }
-    val perfilRepository: PerfilRepository by lazy { PerfilConNube(repositorio, amigosSync) }
+    val perfilRepository: PerfilRepository by lazy { PerfilConNube(repositorio, amigosSync, fotosSync) }
     val ajustesRepository: AjustesRepository get() = repositorio
+
+    /** nombre completo -> uri de la foto; lo usa MainActivity para repartirlo a las pantallas. */
+    val fotosPorNombre: Flow<Map<String, String>> by lazy {
+        baseDeDatos.userDao().observarFotos().map { lista -> lista.associate { it.nombre to it.foto } }
+    }
 
     val misActividadesRepository: MisActividadesRepository by lazy {
         MisActividadesRepositorio(baseDeDatos.actividadDao(), sessionRepository)

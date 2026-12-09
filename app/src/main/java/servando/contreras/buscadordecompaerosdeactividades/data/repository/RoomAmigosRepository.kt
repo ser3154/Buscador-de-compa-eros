@@ -106,6 +106,7 @@ class RoomAmigosRepository(private val db: AppDatabase) : AmigosRepository {
         correo = correo,
         estado = if (estado == EstadoAmistad.ACEPTADA.name) EstadoAmistad.ACEPTADA else EstadoAmistad.PENDIENTE,
         enviadaPorMi = enviadaPorMi,
-        fechaMillis = actualizadaMillis
+        fechaMillis = actualizadaMillis,
+        fotoUri = fotoUri
     )
 }

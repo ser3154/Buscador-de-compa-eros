@@ -40,6 +40,7 @@ import servando.contreras.buscadordecompaerosdeactividades.domain.model.Particip
 class FirestoreSync(
     private val context: Context,
     private val db: AppDatabase,
+    private val fotos: FotosSync,
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) {
@@ -78,6 +79,7 @@ class FirestoreSync(
             }.collect { estado ->
                 intentar("aplicar el snapshot") { aplicar(estado, miCorreo) }
                 intentar("completar datos viejos") { completarDatosViejos(estado, miCorreo) }
+                launch { intentar("bajar fotos") { fotos.bajarFotosDe(correosDe(estado)) } }
             }
         }
     }
@@ -177,6 +179,16 @@ class FirestoreSync(
         }
     }
 
+    private fun correosDe(e: Estado): List<String> {
+        val correos = mutableListOf<String>()
+        e.docsActividades.values.forEach { d ->
+            d.getString("creatorEmail")?.let(correos::add)
+            (d.get(PARTICIPANTES) as? Map<*, *>)?.keys?.mapNotNullTo(correos) { it as? String }
+        }
+        e.docsSolicitudes.values.forEach { d -> d.getString("requesterEmail")?.let(correos::add) }
+        return correos
+    }
+
     private fun confirmadosDe(d: DocumentSnapshot, organizador: String): String {
         val participantes = d.get(PARTICIPANTES) as? Map<*, *> ?: return d.getString("confirmed").orEmpty()
         val nombres = participantes.values.mapNotNull { (it as? String)?.trim()?.takeIf(String::isNotBlank) }.sorted()
@@ -251,7 +263,8 @@ class FirestoreSync(
                 "email" to user.email.trim().lowercase(),
                 "fullName" to user.fullName,
                 "nickname" to user.nickname
-            )
+            ),
+            SetOptions.merge()
         ).addOnFailureListener { Log.w(TAG, "publicarUsuario", it) }
     }
 
