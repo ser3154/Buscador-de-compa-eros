@@ -4,11 +4,13 @@ import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthRegi
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthResult
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthUser
 
-interface   AuthRepository {
+interface AuthRepository {
     val biometricEnabled: Boolean
 
     fun setBiometricEnabled(enabled: Boolean)
     suspend fun login(email: String, password: String): AuthResult<AuthUser>
     suspend fun register(registration: AuthRegistration): AuthResult<AuthUser>
     suspend fun loginWithBiometric(): AuthResult<AuthUser>
-    suspend fun resetPassword(email: String): AuthResult<Unit>}
+    suspend fun resetPassword(email: String): AuthResult<Unit>
+    fun logout()
+}

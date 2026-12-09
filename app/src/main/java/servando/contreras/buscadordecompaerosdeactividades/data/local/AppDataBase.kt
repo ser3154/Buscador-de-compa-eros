@@ -103,8 +103,23 @@ abstract class AppDatabase : RoomDatabase() {
 
         private val MIGRATION_6_7 = object : Migration(6, 7) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE activities ADD COLUMN imageUri TEXT")
+                db.agregarColumnaSiFalta("activities", "imageUri", "TEXT")
             }
+        }
+
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.agregarColumnaSiFalta("activities", "remoteId", "TEXT")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_activities_remoteId` ON `activities` (`remoteId`)")
+            }
+        }
+
+        private fun SupportSQLiteDatabase.agregarColumnaSiFalta(tabla: String, columna: String, tipo: String) {
+            val existe = query("PRAGMA table_info(`$tabla`)").use { cursor ->
+                val nombre = cursor.getColumnIndex("name")
+                generateSequence { if (cursor.moveToNext()) cursor.getString(nombre) else null }.any { it == columna }
+            }
+            if (!existe) execSQL("ALTER TABLE `$tabla` ADD COLUMN `$columna` $tipo")
         }
 
         fun get(context: Context): AppDatabase = INSTANCE ?: synchronized(this) {
@@ -113,7 +128,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 "coincide.db"
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
                 .also { INSTANCE = it }

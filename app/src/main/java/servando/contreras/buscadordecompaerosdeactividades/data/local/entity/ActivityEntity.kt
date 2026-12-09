@@ -56,6 +56,7 @@ fun ActivityEntity.toItem(): ActivityItem {
         isPublic = isPublic,
         priceRange = priceRange.ifBlank { "Gratis" },
         participation = ParticipationState.valueOf(participation),
-        imageUri = imageUri
+        imageUri = imageUri,
+        dateTimeMillis = dateTimeMillis
     )
 }

@@ -39,6 +39,7 @@ import servando.contreras.buscadordecompaerosdeactividades.domain.model.Particip
 import androidx.compose.ui.graphics.ImageBitmap
 import servando.contreras.buscadordecompaerosdeactividades.components.rememberProfilePhoto
 import servando.contreras.buscadordecompaerosdeactividades.ui.theme.*
+import servando.contreras.buscadordecompaerosdeactividades.utilities.Filtro
 
 @Composable
 fun ActivityDetailScreen(activity: ActivityItem?, onBack: () -> Unit,
@@ -124,7 +125,9 @@ private fun ActivityDetailContent(activity: ActivityItem, onJoin: () -> Unit, on
         Spacer(Modifier.height(16.dp))
     }
     when (activity.participation) {
-        ParticipationState.VISITOR -> if (activity.confirmed.size >= activity.maxParticipants) {
+        ParticipationState.VISITOR -> if (activity.dateTimeMillis <= System.currentTimeMillis()) {
+            Text("Esta actividad ya terminó", color = CoincideHint)
+        } else if (activity.confirmed.size >= activity.maxParticipants) {
             Text("Cupo completo", color = CoincideHint)
         } else PrimaryButton(
             if (activity.requiresApproval) "Solicitar unirme" else "Unirme",
@@ -157,9 +160,12 @@ private fun ActivityDetailContent(activity: ActivityItem, onJoin: () -> Unit, on
             title = { Text("Editar actividad") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    OutlinedTextField(title, { title = it }, enabled = !saving, label = { Text("Nombre") })
-                    OutlinedTextField(description, { description = it }, enabled = !saving, label = { Text("Descripción") })
-                    OutlinedTextField(place, { place = it }, enabled = !saving, label = { Text("Lugar") })
+                    OutlinedTextField(title, { title = Filtro.textoLibre(it, 60) }, enabled = !saving,
+                        label = { Text("Nombre") }, supportingText = { Text("${title.length}/60") })
+                    OutlinedTextField(description, { description = Filtro.textoLibre(it, 300) }, enabled = !saving,
+                        label = { Text("Descripción") }, supportingText = { Text("${description.length}/300") })
+                    OutlinedTextField(place, { place = Filtro.lugar(it, 80) }, enabled = !saving,
+                        label = { Text("Lugar") }, supportingText = { Text("${place.length}/80") })
                     if (editState is ActivityEditState.Error) {
                         Text(editState.message, color = MaterialTheme.colorScheme.error)
                     }

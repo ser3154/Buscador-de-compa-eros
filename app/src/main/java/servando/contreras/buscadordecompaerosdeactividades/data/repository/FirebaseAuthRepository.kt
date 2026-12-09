@@ -139,6 +139,10 @@ class FirebaseAuthRepository(
         }
     }
 
+    override fun logout() {
+        auth.signOut()
+    }
+
     private suspend fun usuarioLocal(correo: String, crear: () -> UserEntity): UserEntity {
         userDao.findByEmail(correo)?.let { return it }
         val nuevo = crear()

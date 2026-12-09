@@ -40,13 +40,13 @@ class SyncedActivityRepository(
     override suspend fun join(activityId: Int, userId: Int, userName: String) {
         local.join(activityId, userId, userName)
         sync.publicarSolicitud(activityId, userId)
-        sync.publicarConfirmados(activityId)
+        sync.publicarParticipacion(activityId, userId)
     }
 
     override suspend fun leave(activityId: Int, userId: Int) {
         local.leave(activityId, userId)
         sync.publicarSolicitud(activityId, userId)   // la fila ya no existe -> se borra en la nube
-        sync.publicarConfirmados(activityId)
+        sync.publicarParticipacion(activityId, userId)
     }
 
     override suspend fun requestParticipation(activityId: Int, requesterId: Int): RequestFeedback {
@@ -64,7 +64,7 @@ class SyncedActivityRepository(
         val feedback = local.updateRequestStatus(requestId, organizerId, status)
         if (!feedback.isError && ids != null) {
             sync.publicarSolicitud(ids.first, ids.second)
-            sync.publicarConfirmados(ids.first)
+            sync.publicarParticipacion(ids.first, ids.second)
         }
         return feedback
     }

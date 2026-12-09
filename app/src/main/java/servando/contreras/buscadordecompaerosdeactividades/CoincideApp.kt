@@ -16,6 +16,7 @@ import servando.contreras.buscadordecompaerosdeactividades.data.repository.MisAc
 import servando.contreras.buscadordecompaerosdeactividades.data.repository.NotificacionesRepositorio
 import servando.contreras.buscadordecompaerosdeactividades.data.repository.RoomActivityRepository
 import servando.contreras.buscadordecompaerosdeactividades.data.repository.RoomAuthRepository
+import servando.contreras.buscadordecompaerosdeactividades.data.repository.SesionConCuenta
 import servando.contreras.buscadordecompaerosdeactividades.data.repository.SyncedActivityRepository
 import servando.contreras.buscadordecompaerosdeactividades.domain.repository.ActivityRepository
 import servando.contreras.buscadordecompaerosdeactividades.domain.repository.AjustesRepository
@@ -44,7 +45,7 @@ class CoincideApp : Application() {
     }
 
     private val repositorio: CoincideRepositorio by lazy { CoincideRepositorio(baseDeDatos) }
-    val sessionRepository: SessionRepository get() = repositorio
+    val sessionRepository: SessionRepository by lazy { SesionConCuenta(repositorio, authRepository) }
     val perfilRepository: PerfilRepository get() = repositorio
     val ajustesRepository: AjustesRepository get() = repositorio
 

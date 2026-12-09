@@ -22,6 +22,7 @@ fun ExploreRoute(
 ) {
     // Explorar muestra las públicas y también las privadas que creaste tú.
     val activityViewModel = activityViewModelDelUsuario()
+    LaunchedEffect(Unit) { activityViewModel.refreshAvailableClock() }
     val activities by activityViewModel.activities.collectAsStateWithLifecycle()
     val perfil by sesionViewModel.perfil.collectAsStateWithLifecycle()
     val usuario by sesionViewModel.usuario.collectAsStateWithLifecycle()

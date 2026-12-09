@@ -14,7 +14,10 @@ import java.io.File
 import android.util.Log
 import androidx.room.withTransaction
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldPath
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -33,7 +36,6 @@ import servando.contreras.buscadordecompaerosdeactividades.domain.model.AuthUser
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationState
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ParticipationStatus
 
-
 class FirestoreSync(
     private val context: Context,
     private val db: AppDatabase,
@@ -45,25 +47,36 @@ class FirestoreSync(
     private val requestDao = db.participationRequestDao()
     private var job: Job? = null
 
+    private val yaCompletados = mutableSetOf<String>()
+
     private class Estado(
-        val usuarios: QuerySnapshot,
-        val actividades: QuerySnapshot,
-        val solicitudes: QuerySnapshot
-    )
+        val actividades: List<QuerySnapshot>,
+        val solicitudes: List<QuerySnapshot>
+    ) {
+        val docsActividades get() = actividades.flatMap { it.documents }.associateBy { it.id }
+        val docsSolicitudes get() = solicitudes.flatMap { it.documents }.associateBy { it.id }
+
+        val confirmadoPorServidor
+            get() = (actividades + solicitudes).none { it.metadata.isFromCache || it.metadata.hasPendingWrites() }
+    }
 
     fun start(scope: CoroutineScope) {
         if (job?.isActive == true) return
+        val miCorreo = auth.currentUser?.email?.trim()?.lowercase() ?: return
+        val actividades = firestore.collection(ACTIVIDADES)
+        val solicitudes = firestore.collection(SOLICITUDES)
         job = scope.launch {
-            combine(snapshots("users"), snapshots("activities"), snapshots("requests")) { u, a, r ->
-                Estado(u, a, r)
+            intentar("subir actividades pendientes") { subirActividadesPendientes(miCorreo) }
+            combine(
+                snapshots(actividades.whereEqualTo("isPublic", true)),
+                snapshots(actividades.whereEqualTo("creatorEmail", miCorreo)),
+                snapshots(solicitudes.whereEqualTo("requesterEmail", miCorreo)),
+                snapshots(solicitudes.whereEqualTo("creatorEmail", miCorreo))
+            ) { publicas, mias, enviadas, recibidas ->
+                Estado(listOf(publicas, mias), listOf(enviadas, recibidas))
             }.collect { estado ->
-                try {
-                    aplicar(estado)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.w(TAG, "No se pudo aplicar el snapshot", e)
-                }
+                intentar("aplicar el snapshot") { aplicar(estado, miCorreo) }
+                intentar("completar datos viejos") { completarDatosViejos(estado, miCorreo) }
             }
         }
     }
@@ -71,33 +84,30 @@ class FirestoreSync(
     fun stop() {
         job?.cancel()
         job = null
+        yaCompletados.clear()
     }
 
-    private fun snapshots(coleccion: String): Flow<QuerySnapshot> = callbackFlow {
-        val registro = firestore.collection(coleccion).addSnapshotListener { snap, error ->
-            if (error != null) Log.w(TAG, "Listener de $coleccion", error)
+    private suspend fun intentar(que: String, bloque: suspend () -> Unit) {
+        try {
+            bloque()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "No se pudo $que", e)
+        }
+    }
+
+    private fun snapshots(consulta: Query): Flow<QuerySnapshot> = callbackFlow {
+        val registro = consulta.addSnapshotListener { snap, error ->
+            if (error != null) Log.w(TAG, "Listener de Firestore", error)
             if (snap != null) trySend(snap)
         }
         awaitClose { registro.remove() }
     }
 
-    private suspend fun aplicar(e: Estado) = db.withTransaction {
-        val miCorreo = auth.currentUser?.email?.trim()?.lowercase()
-
-        for (d in e.usuarios.documents) {
-            val correo = d.getString("email")?.trim()?.lowercase() ?: continue
-            val nombre = d.getString("fullName").orEmpty()
-            val apodo = d.getString("nickname").orEmpty()
-            if (userDao.findByEmail(correo) == null) {
-                userDao.insert(nuevoUsuario(correo, nombre, apodo))
-            } else if (nombre.isNotBlank() && apodo.isNotBlank()) {
-                userDao.updateNames(correo, nombre, apodo)
-            }
-        }
-
-        val remotas = mutableSetOf<String>()
-        for (d in e.actividades.documents) {
-            remotas += d.id
+    private suspend fun aplicar(e: Estado, miCorreo: String) = db.withTransaction {
+        val actividades = e.docsActividades
+        for (d in actividades.values) {
             val creadorCorreo = d.getString("creatorEmail")?.trim()?.lowercase()
             val organizador = d.getString("organizerName").orEmpty()
             val creadorId = creadorCorreo?.let { asegurarUsuario(it, organizador) }
@@ -112,7 +122,7 @@ class FirestoreSync(
                 distance = d.getString("distance") ?: "Cerca de ti",
                 organizerName = organizador,
                 maxParticipants = d.getLong("maxParticipants")?.toInt() ?: 8,
-                confirmed = d.getString("confirmed").orEmpty(),
+                confirmed = confirmadosDe(d, organizador),
                 participation = if (creadorCorreo != null && creadorCorreo == miCorreo)
                     ParticipationState.CREATOR.name else ParticipationState.VISITOR.name,
                 creatorId = creadorId,
@@ -124,15 +134,20 @@ class FirestoreSync(
             )
             if (existente == null) activityDao.insert(entidad) else activityDao.update(entidad)
         }
-        if (!e.actividades.metadata.isFromCache) {
-            activityDao.remoteIds().filter { it !in remotas }.forEach { activityDao.deleteByRemoteId(it) }
+        if (e.actividades.none { it.metadata.isFromCache }) {
+            activityDao.remoteIds().filter { it !in actividades.keys }.forEach { activityDao.deleteByRemoteId(it) }
         }
 
         val vistas = mutableSetOf<Pair<Int, Int>>()
-        for (d in e.solicitudes.documents) {
+        for (d in e.docsSolicitudes.values) {
             val actividad = d.getString("activityId")?.let { activityDao.findByRemoteId(it) } ?: continue
             val correo = d.getString("requesterEmail")?.trim()?.lowercase() ?: continue
-            val solicitanteId = asegurarUsuario(correo, correo.substringBefore("@"))
+            val solicitanteId = asegurarUsuario(
+                correo,
+                d.getString("requesterName").orEmpty(),
+                d.getString("requesterNickname").orEmpty(),
+                actualizarNombres = correo != miCorreo
+            )
             val estado = d.getString("status") ?: ParticipationStatus.PENDING.name
             val creada = d.getLong("createdAtMillis") ?: 0L
             val existente = requestDao.findByActivityAndRequester(actividad.id, solicitanteId)
@@ -150,7 +165,7 @@ class FirestoreSync(
             }
             vistas += actividad.id to solicitanteId
         }
-        if (!e.solicitudes.metadata.isFromCache) {
+        if (e.solicitudes.none { it.metadata.isFromCache }) {
             requestDao.all()
                 .filter { (it.activityId to it.requesterId) !in vistas }
                 .filter { activityDao.findById(it.activityId)?.remoteId != null }
@@ -158,9 +173,60 @@ class FirestoreSync(
         }
     }
 
-    private suspend fun asegurarUsuario(correo: String, nombre: String): Int =
-        userDao.findByEmail(correo)?.id
-            ?: userDao.insert(nuevoUsuario(correo, nombre, correo.substringBefore("@"))).toInt()
+    private fun confirmadosDe(d: DocumentSnapshot, organizador: String): String {
+        val participantes = d.get(PARTICIPANTES) as? Map<*, *> ?: return d.getString("confirmed").orEmpty()
+        val nombres = participantes.values.mapNotNull { (it as? String)?.trim()?.takeIf(String::isNotBlank) }.sorted()
+        return (listOf(organizador.trim()) + nombres).filter { it.isNotBlank() }.joinToString("|")
+    }
+
+    private suspend fun completarDatosViejos(e: Estado, miCorreo: String) {
+        if (!e.confirmadoPorServidor) return
+        val yo = userDao.findByEmail(miCorreo) ?: return
+
+        for (d in e.docsSolicitudes.values) {
+            if (d.getString("requesterEmail")?.trim()?.lowercase() != miCorreo) continue
+            if (d.contains("creatorEmail") && d.contains("requesterName")) continue
+            if (!yaCompletados.add("solicitud/${d.id}")) continue
+            val actividad = d.getString("activityId")?.let { activityDao.findByRemoteId(it) } ?: continue
+            publicarSolicitud(actividad.id, yo.id)
+        }
+
+        for (d in e.docsActividades.values) {
+            if (d.getString("creatorEmail")?.trim()?.lowercase() != miCorreo) continue
+            val actividad = activityDao.findByRemoteId(d.id) ?: continue
+            val conLugar = (d.get(PARTICIPANTES) as? Map<*, *>)?.keys.orEmpty()
+            requestDao.all()
+                .filter { it.activityId == actividad.id && it.status == ParticipationStatus.ACCEPTED.name }
+                .forEach { r ->
+                    val correo = userDao.findById(r.requesterId)?.email?.trim()?.lowercase() ?: return@forEach
+                    if (correo !in conLugar && yaCompletados.add("lugar/${d.id}/$correo")) {
+                        publicarParticipacion(actividad.id, r.requesterId)
+                    }
+                }
+        }
+    }
+
+    private suspend fun subirActividadesPendientes(miCorreo: String) {
+        val yo = userDao.findByEmail(miCorreo) ?: return
+        for (a in activityDao.sinSubir(yo.id)) {
+            activityDao.update(a.copy(remoteId = nuevoIdActividad()))
+            publicarActividad(a.id)
+        }
+    }
+
+    private suspend fun asegurarUsuario(
+        correo: String,
+        nombre: String,
+        apodo: String = "",
+        actualizarNombres: Boolean = false
+    ): Int {
+        val existente = userDao.findByEmail(correo)
+            ?: return userDao.insert(nuevoUsuario(correo, nombre, apodo)).toInt()
+        if (actualizarNombres && nombre.isNotBlank() && apodo.isNotBlank()) {
+            userDao.updateNames(correo, nombre, apodo)
+        }
+        return existente.id
+    }
 
     private fun nuevoUsuario(correo: String, nombre: String, apodo: String) = UserEntity(
         fullName = nombre.ifBlank { correo.substringBefore("@") },
@@ -172,7 +238,7 @@ class FirestoreSync(
         photoUri = null
     )
 
-    fun nuevoIdActividad(): String = firestore.collection("activities").document().id
+    fun nuevoIdActividad(): String = firestore.collection(ACTIVIDADES).document().id
 
     fun publicarUsuario(user: AuthUser) {
         val uid = auth.currentUser?.uid ?: return
@@ -199,37 +265,46 @@ class FirestoreSync(
             "organizerName" to a.organizerName,
             "maxParticipants" to a.maxParticipants,
             "confirmed" to a.confirmed,
-            "creatorEmail" to creador.lowercase(),
+            "creatorEmail" to creador.trim().lowercase(),
             "requiresApproval" to a.requiresApproval,
             "isPublic" to a.isPublic,
             "priceRange" to a.priceRange
         )
         withContext(Dispatchers.IO) { imagenABase64(a.imageUri) }?.let { datos["imageBase64"] = it }
         // merge: si en este dispositivo no está el archivo, no borra la foto que ya está en la nube
-        firestore.collection("activities").document(remoteId)
+        firestore.collection(ACTIVIDADES).document(remoteId)
             .set(datos, SetOptions.merge())
             .addOnFailureListener { Log.w(TAG, "publicarActividad", it) }
     }
 
-    /** Cualquier participante puede cambiar solo este campo (lo permiten las reglas). */
-    suspend fun publicarConfirmados(localId: Int) {
-        val a = activityDao.findById(localId) ?: return
+    suspend fun publicarParticipacion(activityLocalId: Int, userLocalId: Int) {
+        val a = activityDao.findById(activityLocalId) ?: return
         val remoteId = a.remoteId ?: return
-        firestore.collection("activities").document(remoteId)
-            .update("confirmed", a.confirmed)
-            .addOnFailureListener { Log.w(TAG, "publicarConfirmados", it) }
+        val persona = userDao.findById(userLocalId) ?: return
+        val correo = persona.email.trim().lowercase()
+        val r = requestDao.findByActivityAndRequester(activityLocalId, userLocalId)
+        val valor: Any = if (r?.status == ParticipationStatus.ACCEPTED.name) persona.fullName.trim()
+        else FieldValue.delete()
+        firestore.collection(ACTIVIDADES).document(remoteId)
+            .update(FieldPath.of(PARTICIPANTES, correo), valor)
+            .addOnFailureListener { Log.w(TAG, "publicarParticipacion", it) }
     }
 
     suspend fun publicarSolicitud(activityLocalId: Int, requesterLocalId: Int) {
         val a = activityDao.findById(activityLocalId) ?: return
         val remoteId = a.remoteId ?: return
-        val correo = userDao.findById(requesterLocalId)?.email?.lowercase() ?: return
+        val solicitante = userDao.findById(requesterLocalId) ?: return
+        val correo = solicitante.email.trim().lowercase()
+        val creador = a.creatorId?.let { userDao.findById(it) }?.email?.trim()?.lowercase() ?: return
         val r = requestDao.findByActivityAndRequester(activityLocalId, requesterLocalId)
-        val ref = firestore.collection("requests").document("${remoteId}_$correo")
+        val ref = firestore.collection(SOLICITUDES).document("${remoteId}_$correo")
         val tarea = if (r == null) ref.delete() else ref.set(
             mapOf(
                 "activityId" to remoteId,
                 "requesterEmail" to correo,
+                "creatorEmail" to creador,
+                "requesterName" to solicitante.fullName,
+                "requesterNickname" to solicitante.nickname,
                 "status" to r.status,
                 "createdAtMillis" to r.createdAtMillis
             )
@@ -239,11 +314,15 @@ class FirestoreSync(
 
     suspend fun eliminarActividad(remoteId: String) {
         // Primero las solicitudes (las reglas consultan la actividad), luego la actividad
-        runCatching {
-            firestore.collection("requests").whereEqualTo("activityId", remoteId).get().await()
+        val miCorreo = auth.currentUser?.email?.trim()?.lowercase()
+        if (miCorreo != null) runCatching {
+            firestore.collection(SOLICITUDES)
+                .whereEqualTo("activityId", remoteId)
+                .whereEqualTo("creatorEmail", miCorreo)
+                .get().await()
                 .documents.forEach { it.reference.delete() }
         }
-        firestore.collection("activities").document(remoteId).delete()
+        firestore.collection(ACTIVIDADES).document(remoteId).delete()
             .addOnFailureListener { Log.w(TAG, "eliminarActividad", it) }
     }
 
@@ -290,5 +369,8 @@ class FirestoreSync(
 
     private companion object {
         const val TAG = "FirestoreSync"
+        const val ACTIVIDADES = "activities"
+        const val SOLICITUDES = "requests"
+        const val PARTICIPANTES = "participants"
     }
 }

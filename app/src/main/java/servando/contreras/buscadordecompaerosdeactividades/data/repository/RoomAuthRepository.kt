@@ -62,6 +62,8 @@ class RoomAuthRepository(
     override suspend fun resetPassword(email: String): AuthResult<Unit> =
         AuthResult.Failure("Recuperar contraseña requiere conexión con Firebase.")
 
+    override fun logout() = Unit
+
     private fun UserEntity.toAuthUser() = AuthUser(
         id = id,
         fullName = fullName,

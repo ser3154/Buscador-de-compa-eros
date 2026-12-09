@@ -75,6 +75,7 @@ class RoomActivityRepository(private val database: AppDatabase) : ActivityReposi
         database.withTransaction {
             val activity = requestDao.findActivityById(activityId) ?: return@withTransaction
             if (activity.creatorId == userId) return@withTransaction
+            if (activity.dateTimeMillis <= System.currentTimeMillis()) return@withTransaction
             val confirmed = parseConfirmedParticipants(activity.confirmed)
             if (confirmed.size >= activity.maxParticipants) return@withTransaction
             val existing = requestDao.findByActivityAndRequester(activityId, userId)

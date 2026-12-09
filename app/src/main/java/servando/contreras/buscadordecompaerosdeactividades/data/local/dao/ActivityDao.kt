@@ -60,6 +60,9 @@ interface ActivityDao {
     @Query("DELETE FROM activities WHERE remoteId = :remoteId")
     suspend fun deleteByRemoteId(remoteId: String)
 
+    @Query("SELECT * FROM activities WHERE remoteId IS NULL AND creatorId = :userId")
+    suspend fun sinSubir(userId: Int): List<ActivityEntity>
+
     @Update
     suspend fun update(activity: ActivityEntity)
 

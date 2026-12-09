@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -48,8 +49,10 @@ class ActivityViewModel(app: Application) : AndroidViewModel(app) {
     val busyActivityIds: StateFlow<Set<Int>> = _busyActivityIds.asStateFlow()
     val requestFeedback: StateFlow<RequestFeedback?> = _requestFeedback.asStateFlow()
 
-    val activities = currentUserId
-        .flatMapLatest { userId -> activityRepository.activities(userId) }
+    val activities = combine(currentUserId, clockMillis) { userId, now -> userId to now }
+        .flatMapLatest { (userId, now) ->
+            activityRepository.activities(userId).map { lista -> lista.filter { it.dateTimeMillis > now } }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val calendarActivities = forCurrentUser(activityRepository::calendarActivities)

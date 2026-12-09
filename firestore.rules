@@ -1,0 +1,112 @@
+rules_version = '2';
+
+// Reglas de seguridad de Firestore para Coincide.
+// Para publicarlas: Firebase Console > Firestore Database > Reglas > pegar este archivo > Publicar.
+// Van de la mano con FirestoreSync.kt: la app solo pide lo que estas reglas dejan leer.
+//   - activities: las públicas, o las que yo creé.
+//   - requests: las que yo envié, o las que recibieron mis actividades.
+//   - users: solo mi propio documento.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function conSesion() {
+      return request.auth != null && request.auth.token.email != null;
+    }
+
+    function miCorreo() {
+      return request.auth.token.email.lower();
+    }
+
+    // ---------- users: cada quien solo su propio documento ----------
+    match /users/{uid} {
+      allow read, write: if conSesion() && request.auth.uid == uid;
+    }
+
+    // ---------- activities ----------
+    match /activities/{actividadId} {
+
+      function esCreador(datos) {
+        return datos.creatorEmail == miCorreo();
+      }
+
+      // Alguien que no organiza solo puede poner o quitar SU lugar en el mapa participants.
+      function soloCambiaMiLugar() {
+        let antes = resource.data.get('participants', {});
+        let despues = request.resource.data.get('participants', {});
+        let cambio = despues.diff(antes);
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participants'])
+          && cambio.affectedKeys().hasOnly([miCorreo()])
+          && (
+            // salir: solo se quita mi lugar
+            (cambio.addedKeys().size() == 0 && cambio.changedKeys().size() == 0)
+            // entrar: sin aprobación, actividad que no ha pasado y con cupo (el organizador ocupa un lugar)
+            || (resource.data.requiresApproval == false
+                && resource.data.dateTimeMillis > request.time.toMillis()
+                && despues.size() + 1 <= resource.data.maxParticipants)
+          );
+      }
+
+      // Las públicas las ve cualquiera con sesión; las privadas solo quien las creó.
+      allow read: if conSesion() && (resource.data.isPublic == true || esCreador(resource.data));
+
+      allow create: if conSesion() && esCreador(request.resource.data);
+      allow delete: if conSesion() && esCreador(resource.data);
+
+      // Quien organiza cambia lo que quiera (sin pasarle la actividad a otra persona).
+      allow update: if conSesion() && (
+        (esCreador(resource.data) && esCreador(request.resource.data))
+        || soloCambiaMiLugar()
+      );
+    }
+
+    // ---------- requests (id del documento: <actividad>_<correo de quien solicita>) ----------
+    match /requests/{solicitudId} {
+
+      function actividad(id) {
+        return get(/databases/$(database)/documents/activities/$(id)).data;
+      }
+
+      // Datos que siempre debe tener una solicitud propia.
+      function esMiSolicitud() {
+        let d = request.resource.data;
+        return d.requesterEmail == miCorreo()
+          && solicitudId == d.activityId + '_' + miCorreo()
+          && d.creatorEmail == actividad(d.activityId).creatorEmail
+          && d.creatorEmail != miCorreo();
+      }
+
+      // Pedir lugar: a una actividad que no ha pasado; queda aceptada sola solo si no pide aprobación.
+      function pedidoValido() {
+        let d = request.resource.data;
+        let a = actividad(d.activityId);
+        return esMiSolicitud()
+          && a.dateTimeMillis > request.time.toMillis()
+          && (d.status == 'PENDING' || (d.status == 'ACCEPTED' && a.requiresApproval == false));
+      }
+
+      function mismaSolicitud() {
+        return request.resource.data.activityId == resource.data.activityId
+          && request.resource.data.requesterEmail == resource.data.requesterEmail
+          && request.resource.data.creatorEmail == resource.data.creatorEmail;
+      }
+
+      allow read: if conSesion()
+        && (resource.data.requesterEmail == miCorreo() || resource.data.creatorEmail == miCorreo());
+
+      allow create: if conSesion() && pedidoValido();
+
+      allow update: if conSesion() && (
+        // quien solicita: volver a pedir, o completar datos viejos sin cambiar su estado
+        (resource.data.requesterEmail == miCorreo()
+          && (pedidoValido() || (esMiSolicitud() && request.resource.data.status == resource.data.status)))
+        // quien organiza: solo cambia el estado
+        || (resource.data.creatorEmail == miCorreo()
+          && mismaSolicitud()
+          && request.resource.data.status in ['PENDING', 'ACCEPTED', 'REJECTED'])
+      );
+
+      allow delete: if conSesion()
+        && (resource.data.requesterEmail == miCorreo() || resource.data.creatorEmail == miCorreo());
+    }
+  }
+}
