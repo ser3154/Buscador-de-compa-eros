@@ -25,6 +25,11 @@ import servando.contreras.buscadordecompaerosdeactividades.domain.repository.Mis
 import servando.contreras.buscadordecompaerosdeactividades.domain.repository.NotificacionesRepository
 import servando.contreras.buscadordecompaerosdeactividades.domain.repository.PerfilRepository
 import servando.contreras.buscadordecompaerosdeactividades.domain.repository.SessionRepository
+import servando.contreras.buscadordecompaerosdeactividades.data.remote.AmigosSync
+import servando.contreras.buscadordecompaerosdeactividades.data.repository.PerfilConNube
+import servando.contreras.buscadordecompaerosdeactividades.data.repository.RoomAmigosRepository
+import servando.contreras.buscadordecompaerosdeactividades.data.repository.SyncedAmigosRepository
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.AmigosRepository
 
 /**
  * Aquí se crean los repositorios una sola vez. Los ViewModels solo conocen las interfaces
@@ -43,10 +48,14 @@ class CoincideApp : Application() {
     val authRepository: AuthRepository by lazy {
         FirebaseAuthRepository(this, baseDeDatos.userDao(), firestoreSync)
     }
+    val amigosSync: AmigosSync by lazy { AmigosSync(baseDeDatos) }
+    val amigosRepository: AmigosRepository by lazy {
+        SyncedAmigosRepository(RoomAmigosRepository(baseDeDatos), amigosSync)
+    }
 
     private val repositorio: CoincideRepositorio by lazy { CoincideRepositorio(baseDeDatos) }
     val sessionRepository: SessionRepository by lazy { SesionConCuenta(repositorio, authRepository) }
-    val perfilRepository: PerfilRepository get() = repositorio
+    val perfilRepository: PerfilRepository by lazy { PerfilConNube(repositorio, amigosSync) }
     val ajustesRepository: AjustesRepository get() = repositorio
 
     val misActividadesRepository: MisActividadesRepository by lazy {
@@ -55,7 +64,7 @@ class CoincideApp : Application() {
     val notificacionesRepository: NotificacionesRepository by lazy {
         NotificacionesRepositorio(
             baseDeDatos.notificacionDao(), ajustesRepository, sessionRepository,
-            misActividadesRepository, AvisosLeidos(this)
+            misActividadesRepository, amigosRepository, AvisosLeidos(this)
         )
     }
 
@@ -64,7 +73,13 @@ class CoincideApp : Application() {
         limpiarBaseDeDatosAnterior()
         alcance.launch { repositorio.prepararBaseDeDatos() }
         FirebaseAuth.getInstance().addAuthStateListener { auth ->
-            if (auth.currentUser != null) firestoreSync.start(alcance) else firestoreSync.stop()
+            if (auth.currentUser != null) {
+                firestoreSync.start(alcance)
+                amigosSync.start(alcance)
+            } else {
+                firestoreSync.stop()
+                amigosSync.stop()
+            }
         }
     }
 

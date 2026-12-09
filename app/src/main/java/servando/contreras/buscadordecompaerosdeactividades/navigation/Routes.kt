@@ -20,6 +20,7 @@ object Routes {
     const val SETTINGS = "settings"
     const val STATISTICS = "statistics"
     const val NOTIFICATIONS = "notifications"
+    const val FRIENDS = "friends"
 
     /** Pestañas cuyo historial se guarda; al cerrar sesión se borra. */
     val PESTANAS_GUARDADAS = listOf(CALENDAR, PARTICIPATION_REQUESTS, PROFILE, NEW_ACTIVITY, NOTIFICATIONS)

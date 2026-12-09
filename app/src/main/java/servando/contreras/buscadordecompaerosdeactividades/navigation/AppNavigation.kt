@@ -23,6 +23,7 @@ import servando.contreras.buscadordecompaerosdeactividades.screens.ProfileRoute
 import servando.contreras.buscadordecompaerosdeactividades.screens.RegisterRoute
 import servando.contreras.buscadordecompaerosdeactividades.screens.SettingsRoute
 import servando.contreras.buscadordecompaerosdeactividades.screens.StatisticsRoute
+import servando.contreras.buscadordecompaerosdeactividades.screens.FriendsRoute
 
 /**
  * El mapa de la app: qué pantalla abre cada ruta y a dónde lleva cada botón.
@@ -110,8 +111,12 @@ fun AppNavigation() {
                     onNewActivity = { navController.abrir(Routes.NEW_ACTIVITY) },
                     onExplore = { navController.abrirPestana(Routes.EXPLORE) },
                     onOpenActivity = { id -> navController.abrir(Routes.activityDetail(id)) },
+                    onFriends = { navController.abrir(Routes.FRIENDS) },
                     onLoggedOut = { navController.irAlLogin() }
                 )
+            }
+            composable(Routes.FRIENDS) {
+                FriendsRoute(onBack = { navController.popBackStack() })
             }
             composable(Routes.SETTINGS) {
                 SettingsRoute(
@@ -129,7 +134,8 @@ fun AppNavigation() {
                     onOpenRequests = { navController.abrir(Routes.PARTICIPATION_REQUESTS) },
                     onOpenActivity = { id -> navController.abrir(Routes.activityDetail(id)) },
                     onOpenStatistics = { navController.abrir(Routes.STATISTICS) },
-                    onOpenSettings = { navController.abrir(Routes.SETTINGS) }
+                    onOpenSettings = { navController.abrir(Routes.SETTINGS) },
+                    onOpenFriends = { navController.abrir(Routes.FRIENDS) }
                 )
             }
         }

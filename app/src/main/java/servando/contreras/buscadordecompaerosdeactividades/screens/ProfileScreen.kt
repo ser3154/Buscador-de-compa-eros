@@ -71,6 +71,7 @@ fun ProfileRoute(
     onNewActivity: () -> Unit,
     onExplore: () -> Unit,
     onOpenActivity: (Int) -> Unit,
+    onFriends: () -> Unit,
     onLoggedOut: () -> Unit,
     viewModel: PerfilViewModel = viewModel(factory = PerfilViewModel.Factory)
 ) {
@@ -80,7 +81,7 @@ fun ProfileRoute(
         profile = actual.perfil,
         history = actual.historialReciente,
         upcoming = actual.proximas,
-        people = actual.personas,
+        friendRequests = actual.solicitudesAmistad,
         onEditProfile = onSettings,
         onSettings = onSettings,
         onStatistics = onStatistics,
@@ -88,6 +89,7 @@ fun ProfileRoute(
         onNewActivity = onNewActivity,
         onExplore = onExplore,
         onOpenActivity = onOpenActivity,
+        onFriends = onFriends,
         onLogout = { viewModel.cerrarSesion(onLoggedOut) }
     )
 }
@@ -97,7 +99,7 @@ fun ProfileScreen(
     profile: UserProfile,
     history: List<PastActivity>,
     upcoming: List<UpcomingActivity>,
-    people: List<String>,
+    friendRequests: Int,
     onEditProfile: () -> Unit,
     onSettings: () -> Unit,
     onStatistics: () -> Unit,
@@ -105,13 +107,13 @@ fun ProfileScreen(
     onNewActivity: () -> Unit,
     onExplore: () -> Unit,
     onOpenActivity: (Int) -> Unit,
+    onFriends: () -> Unit,
     onLogout: () -> Unit
 ) {
     val context = LocalContext.current
     val photo = rememberProfilePhoto(profile.photoUri)
     var tab by rememberSaveable { mutableStateOf(ProfileTab.HISTORY) }
     var showPublicProfile by rememberSaveable { mutableStateOf(false) }
-    var showPeople by rememberSaveable { mutableStateOf(false) }
     var confirmLogout by rememberSaveable { mutableStateOf(false) }
     var openedActivity by remember { mutableStateOf<PastActivity?>(null) }
 
@@ -147,9 +149,7 @@ fun ProfileScreen(
 
             Row(Modifier.fillMaxWidth()) {
                 ProfileAction("Editar perfil", rememberVectorPainter(Icons.Outlined.Edit), Modifier.weight(1f), onClick = onEditProfile)
-                ProfileAction("Personas", painterResource(R.drawable.profile_group), Modifier.weight(1f)) {
-                    showPeople = true
-                }
+                ProfileAction("Amigos", painterResource(R.drawable.profile_group), Modifier.weight(1f), badge = friendRequests, onClick = onFriends)
                 ProfileAction("Compartir", rememberVectorPainter(Icons.Outlined.Share), Modifier.weight(1f)) {
                     shareText(context, "Mira el perfil de ${profile.fullName} (@${profile.username}) en Coincide.", "Compartir perfil")
                 }
@@ -178,9 +178,6 @@ fun ProfileScreen(
 
     if (showPublicProfile) {
         PublicProfileDialog(profile, photo) { showPublicProfile = false }
-    }
-    if (showPeople) {
-        PeopleDialog(people) { showPeople = false }
     }
     if (confirmLogout) {
         AlertDialog(
@@ -527,32 +524,6 @@ private fun StatusChip(status: UpcomingStatus) {
 }
 
 @Composable
-private fun PeopleDialog(people: List<String>, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Personas con las que coincidiste") },
-        text = {
-            if (people.isEmpty()) {
-                Text("Cuando vayas a tus primeros planes, aquí verás a las personas que conociste.", fontSize = 16.sp)
-            } else {
-                Column(
-                    Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    people.forEach { name ->
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            ProfileAvatar(initialsOf(name).ifEmpty { "?" }, null, 36.dp)
-                            Text(name, fontSize = 16.sp)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } }
-    )
-}
-
-@Composable
 private fun PublicProfileDialog(profile: UserProfile, photo: ImageBitmap?, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -603,8 +574,8 @@ private fun ProfileScreenPreview() {
                 "Lucía Martín", "lucia.en.movimiento", "lucia@correo.com", "Madrid, España",
                 "Corredora de domingo y fan de los juegos de mesa.", interests = listOf("Deporte", "Social")
             ),
-            previewHistory, previewUpcoming, listOf("Elena Torres", "Marcos Ruiz"),
-            {}, {}, {}, {}, {}, {}, {}, {}
+            previewHistory, previewUpcoming, 2,
+            {}, {}, {}, {}, {}, {}, {}, {}, {}
         )
     }
 }
@@ -614,6 +585,6 @@ private fun ProfileScreenPreview() {
 private fun ProfileScreenNewAccountPreview() {
     BuscadorDeCompañerosDeActividadesTheme(darkTheme = false) {
         val nueva = UserProfile("Mario Pérez", "mario.perez", "mario@correo.com", "", "")
-        ProfileScreen(nueva, emptyList(), emptyList(), emptyList(), {}, {}, {}, {}, {}, {}, {}, {})
+        ProfileScreen(nueva, emptyList(), emptyList(), 0, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 }

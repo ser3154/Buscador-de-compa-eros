@@ -8,6 +8,7 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.ActividadDao
+import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.AmistadDao
 import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.AjustesDao
 import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.NotificacionDao
 import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.ParticipationRequestDao
@@ -16,6 +17,7 @@ import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.Usuari
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.ActivityEntity
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.ActivityParticipation
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.AjustesEntity
+import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.AmistadEntity
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.NotificacionEntity
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.ParticipationRequestEntity
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.UserEntity
@@ -30,9 +32,10 @@ import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.Activi
         ActivityParticipation::class,
         UsuarioEntity::class,
         AjustesEntity::class,
-        NotificacionEntity::class
+        NotificacionEntity::class,
+        AmistadEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = false
 )
 @TypeConverters(Convertidores::class)
@@ -43,6 +46,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun usuarioDao(): UsuarioDao
     abstract fun ajustesDao(): AjustesDao
     abstract fun notificacionDao(): NotificacionDao
+    abstract fun amistadDao(): AmistadDao
     /** Mis planes (próximos e historial) leídos de activities + participation_requests. No agrega tablas. */
     abstract fun actividadDao(): ActividadDao
 
@@ -121,6 +125,14 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `amistades` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `deUsuarioId` INTEGER NOT NULL, `paraUsuarioId` INTEGER NOT NULL, `deUsuario` TEXT NOT NULL, `paraUsuario` TEXT NOT NULL, `estado` TEXT NOT NULL, `creadaMillis` INTEGER NOT NULL, `actualizadaMillis` INTEGER NOT NULL, FOREIGN KEY(`deUsuarioId`) REFERENCES `users`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`paraUsuarioId`) REFERENCES `users`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_amistades_deUsuarioId_paraUsuarioId` ON `amistades` (`deUsuarioId`, `paraUsuarioId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_amistades_paraUsuarioId` ON `amistades` (`paraUsuarioId`)")
+            }
+        }
+
         private fun SupportSQLiteDatabase.agregarColumnaSiFalta(tabla: String, columna: String, tipo: String) {
             val existe = query("PRAGMA table_info(`$tabla`)").use { cursor ->
                 val nombre = cursor.getColumnIndex("name")
@@ -135,7 +147,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 "coincide.db"
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
                 .also { INSTANCE = it }

@@ -23,6 +23,9 @@ interface UsuarioDao {
     @Query("SELECT * FROM usuarios WHERE usuario = :usuario LIMIT 1")
     suspend fun buscarPorUsuario(usuario: String): UsuarioEntity?
 
+    @Query("SELECT * FROM usuarios WHERE correo = :correo LIMIT 1")
+    fun observarPorCorreo(correo: String): Flow<UsuarioEntity?>
+
     /** La cuenta de inicio de sesión (tabla users) que corresponde a este perfil, unidas por el correo. */
     @Query(
         """

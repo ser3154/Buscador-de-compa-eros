@@ -25,12 +25,15 @@ import servando.contreras.buscadordecompaerosdeactividades.utilities.fechaCorta
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.Amistad
+import servando.contreras.buscadordecompaerosdeactividades.domain.model.EstadoAmistad
+import servando.contreras.buscadordecompaerosdeactividades.domain.repository.AmigosRepository
 
 /**
  * Junta dos tipos de avisos:
  *  - Guardados en la tabla "notificaciones" (la bienvenida).
- *  - Calculados de lo que pasa en la app: solicitudes a tus planes, respuestas a tus solicitudes
- *    y recordatorios de tus planes de las próximas 48 horas.
+ *  - Calculados de lo que pasa en la app: solicitudes a tus planes, respuestas a tus solicitudes,
+ *    solicitudes de amistad y recordatorios de tus planes de las próximas 48 horas.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class NotificacionesRepositorio(
@@ -38,6 +41,7 @@ class NotificacionesRepositorio(
     ajustes: AjustesRepository,
     private val sesion: SessionRepository,
     private val misActividades: MisActividadesRepository,
+    private val amigos: AmigosRepository,
     private val avisosLeidos: AvisosLeidos
 ) : NotificacionesRepository {
 
@@ -75,9 +79,12 @@ class NotificacionesRepositorio(
 
     private fun calculadas(): Flow<List<Notificacion>> = sesion.currentUser.flatMapLatest { cuenta ->
         if (cuenta == null) flowOf(emptyList())
-        else combine(notificacionDao.observarSolicitudes(cuenta.id), misActividades.proximas) { solicitudes, proximas ->
+        else combine(
+            notificacionDao.observarSolicitudes(cuenta.id), misActividades.proximas, amigos.amistades(cuenta.id)
+        ) { solicitudes, proximas, amistades ->
             val ahora = LocalDateTime.now()
-            solicitudes.mapNotNull { avisoDe(it) } + proximas.mapNotNull { recordatorioDe(it, ahora) }
+            solicitudes.mapNotNull { avisoDe(it) } + proximas.mapNotNull { recordatorioDe(it, ahora) } +
+                amistades.mapNotNull { avisoDeAmistad(it) }
         }
     }
 
@@ -116,6 +123,32 @@ class NotificacionesRepositorio(
                 fechaHora = cuando,
                 leida = false,
                 actividadId = fila.actividadId
+            )
+            else -> null
+        }
+    }
+
+    private fun avisoDeAmistad(amistad: Amistad): Notificacion? {
+        val pendiente = amistad.estado == EstadoAmistad.PENDIENTE
+        return when {
+            !amistad.enviadaPorMi -> Notificacion(
+                clave = "amistad-${amistad.id}",
+                tipo = TipoNotificacion.AMISTAD,
+                titulo = if (pendiente) "${amistad.nombre} te envió una solicitud de amistad"
+                else "${amistad.nombre} y tú ya son amigos",
+                mensaje = if (pendiente) "@${amistad.usuario} · Acéptala o recházala en Amigos." else "@${amistad.usuario}",
+                fechaHora = aFecha(amistad.fechaMillis),
+                leida = false,
+                persona = amistad.nombre
+            )
+            !pendiente -> Notificacion(
+                clave = "amistad-${amistad.id}-aceptada",
+                tipo = TipoNotificacion.AMISTAD,
+                titulo = "${amistad.nombre} aceptó tu solicitud de amistad",
+                mensaje = "@${amistad.usuario} ya está en tus amigos.",
+                fechaHora = aFecha(amistad.fechaMillis),
+                leida = false,
+                persona = amistad.nombre
             )
             else -> null
         }

@@ -50,6 +50,7 @@ fun NotificationsRoute(
     onOpenActivity: (Int) -> Unit,
     onOpenStatistics: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenFriends: () -> Unit,
     viewModel: NotificacionesViewModel = viewModel(factory = NotificacionesViewModel.Factory)
 ) {
     val notificaciones by viewModel.notificaciones.collectAsStateWithLifecycle()
@@ -62,6 +63,7 @@ fun NotificationsRoute(
             val actividad = notificacion.actividadId
             when {
                 notificacion.tipo == TipoNotificacion.PARTICIPACION -> onOpenRequests()
+                notificacion.tipo == TipoNotificacion.AMISTAD -> onOpenFriends()
                 actividad != null -> onOpenActivity(actividad)
                 notificacion.tipo == TipoNotificacion.ESTADISTICAS -> onOpenStatistics()
                 notificacion.tipo == TipoNotificacion.BIENVENIDA -> onOpenSettings()
@@ -181,7 +183,7 @@ private fun accionDe(tipo: TipoNotificacion): String? = when (tipo) {
     TipoNotificacion.RESPUESTA, TipoNotificacion.RECORDATORIO -> "Ver actividad ›"
     TipoNotificacion.BIENVENIDA -> "Completar perfil ›"
     TipoNotificacion.ESTADISTICAS -> "Ver estadísticas ›"
-    TipoNotificacion.AMISTAD -> null
+    TipoNotificacion.AMISTAD -> "Ver amigos ›"
 }
 
 @Composable
@@ -190,6 +192,7 @@ private fun iconoDe(tipo: TipoNotificacion): Painter = when (tipo) {
     TipoNotificacion.RECORDATORIO -> rememberVectorPainter(Icons.Outlined.DateRange)
     TipoNotificacion.ESTADISTICAS -> painterResource(R.drawable.stats_trending_up)
     TipoNotificacion.BIENVENIDA -> rememberVectorPainter(Icons.Outlined.Star)
+    TipoNotificacion.AMISTAD -> painterResource(R.drawable.profile_group)
     else -> rememberVectorPainter(Icons.Outlined.Notifications)
 }
 

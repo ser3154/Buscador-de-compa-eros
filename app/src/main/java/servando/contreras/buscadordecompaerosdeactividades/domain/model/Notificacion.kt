@@ -3,8 +3,10 @@ package servando.contreras.buscadordecompaerosdeactividades.domain.model
 import java.time.LocalDateTime
 
 enum class TipoNotificacion {
-    /** Ya no se crean: se quedan para poder leer filas viejas de la base. */
+    /** Alguien te envió una solicitud de amistad o aceptó la tuya. */
     AMISTAD,
+
+    /** Ya no se crean: se quedan para poder leer filas viejas de la base. */
     ESTADISTICAS,
 
     /** Alguien quiere unirse (o se unió) a un plan que organizas. */

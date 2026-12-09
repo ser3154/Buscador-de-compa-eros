@@ -19,7 +19,8 @@ private val pestanaDeRuta = mapOf(
     Routes.CALENDAR to 1,
     Routes.PARTICIPATION_REQUESTS to 1,
     Routes.NOTIFICATIONS to 2,
-    Routes.PROFILE to 3
+    Routes.PROFILE to 3,
+    Routes.FRIENDS to 3
 )
 
 @Composable
