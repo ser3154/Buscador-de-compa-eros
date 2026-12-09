@@ -5,6 +5,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
+import servando.contreras.buscadordecompaerosdeactividades.data.local.AmigosDePrueba
 import servando.contreras.buscadordecompaerosdeactividades.data.local.AppDatabase
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.PersonaEncontrada
 import servando.contreras.buscadordecompaerosdeactividades.domain.model.ResultadoBusqueda
@@ -23,6 +24,7 @@ class PerfilesNubeSync(
     suspend fun buscar(texto: String): ResultadoBusqueda {
         val usuario = Filtro.usuario(texto)
         if (usuario.length < 3) return ResultadoBusqueda.NoExiste
+        AmigosDePrueba.buscarPorUsuario(usuario)?.let { return ResultadoBusqueda.Encontrada(it) }
         return try {
             val doc = firestore.collection(USUARIOS).document(usuario).get().await()
             val correo = doc.getString("email")

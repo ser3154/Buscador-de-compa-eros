@@ -35,7 +35,7 @@ import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.Activi
         NotificacionEntity::class,
         AmistadEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = false
 )
 @TypeConverters(Convertidores::class)
@@ -133,6 +133,12 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.agregarColumnaSiFalta("activities", "organizerUsername", "TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         private fun SupportSQLiteDatabase.agregarColumnaSiFalta(tabla: String, columna: String, tipo: String) {
             val existe = query("PRAGMA table_info(`$tabla`)").use { cursor ->
                 val nombre = cursor.getColumnIndex("name")
@@ -147,7 +153,10 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 "coincide.db"
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+                .addMigrations(
+                    MIGRATION_1_2, MIGRATION_2_3, MIGRATION_5_6, MIGRATION_6_7,
+                    MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11
+                )
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
                 .also { INSTANCE = it }

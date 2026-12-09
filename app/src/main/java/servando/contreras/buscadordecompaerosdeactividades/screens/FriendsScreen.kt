@@ -205,23 +205,18 @@ fun FriendsScreen(
         androidx.compose.runtime.LaunchedEffect(usuario) {
             if (search is EstadoBusqueda.Inactiva) onSearch(usuario)
         }
-        val close = { profileUser = null }
-        AlertDialog(
-            onDismissRequest = close,
-            title = { Text("Perfil de @$usuario") },
-            text = {
-                when (search) {
-                    is EstadoBusqueda.Encontrada -> if (search.persona.correo.equals(expectedEmail, true)) {
-                        Column {
-                            SearchResult(search, sending, busyIds, onSendRequest, onAccept)
-                            notice?.let { NoticeBanner(it, onDismissNotice) }
-                        }
-                    } else Text("Este usuario ya no corresponde a esa persona.")
-                    is EstadoBusqueda.Mensaje -> Text(search.texto)
-                    else -> Text("Cargando perfil…")
-                }
-            },
-            confirmButton = { TextButton(onClick = close) { Text("Cerrar") } }
+        UserProfileDialog(
+            username = usuario,
+            expectedEmail = expectedEmail,
+            search = search,
+            sending = sending,
+            busyIds = busyIds,
+            notice = notice,
+            onSendRequest = onSendRequest,
+            onAccept = onAccept,
+            onDismissNotice = onDismissNotice,
+            onDismiss = { profileUser = null },
+            onRetry = { onSearch(usuario) }
         )
     }
 

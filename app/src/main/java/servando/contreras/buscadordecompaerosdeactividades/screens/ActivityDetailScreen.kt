@@ -53,7 +53,8 @@ import servando.contreras.buscadordecompaerosdeactividades.utilities.showBiometr
 fun ActivityDetailScreen(activity: ActivityItem?, onBack: () -> Unit,
     onJoin: () -> Unit, onLeave: () -> Unit, onDelete: () -> Unit,
     editState: ActivityEditState, onResetEdit: () -> Unit,
-    onEdit: (String, String, String, MeetingPoint?) -> Unit) {
+    onEdit: (String, String, String, MeetingPoint?) -> Unit,
+    onOpenOrganizerProfile: () -> Unit = {}) {
 
     Column(
         modifier = Modifier
@@ -77,14 +78,17 @@ fun ActivityDetailScreen(activity: ActivityItem?, onBack: () -> Unit,
         if (activity == null) {
             Text("Actividad no encontrada", fontSize = 16.sp, color = CoincideDark)
         } else {
-            ActivityDetailContent(activity, onJoin, onLeave, onDelete, editState, onResetEdit, onEdit)
+            ActivityDetailContent(
+                activity, onJoin, onLeave, onDelete, editState, onResetEdit, onEdit, onOpenOrganizerProfile
+            )
         }
     }
 }
 @Composable
 private fun ActivityDetailContent(activity: ActivityItem, onJoin: () -> Unit, onLeave: () -> Unit,
     onDelete: () -> Unit, editState: ActivityEditState, onResetEdit: () -> Unit,
-    onEdit: (String, String, String, MeetingPoint?) -> Unit) {
+    onEdit: (String, String, String, MeetingPoint?) -> Unit,
+    onOpenOrganizerProfile: () -> Unit) {
 
     var editing by rememberSaveable { mutableStateOf(false) }
     val saving = editState == ActivityEditState.Saving
@@ -111,12 +115,17 @@ private fun ActivityDetailContent(activity: ActivityItem, onJoin: () -> Unit, on
     Spacer(Modifier.height(4.dp))
     Text("${activity.date} · ${activity.time}", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = CoincideTeal)
     Spacer(Modifier.height(14.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Avatar(activity.organizerName)
         Spacer(Modifier.width(10.dp))
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(activity.organizerName, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = CoincideDark)
             Text("Organizador/a", fontSize = 11.sp, color = CoincideHint)
+        }
+        if (activity.participation != ParticipationState.CREATOR) {
+            TextButton(onClick = onOpenOrganizerProfile) {
+                Text("Ver perfil", color = CoincideTeal, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
     Spacer(Modifier.height(16.dp))

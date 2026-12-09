@@ -40,7 +40,7 @@ sealed interface EstadoBusqueda {
     data object Inactiva : EstadoBusqueda
     data object Buscando : EstadoBusqueda
     data class Encontrada(val persona: PersonaEncontrada, val relacion: Amistad? = null) : EstadoBusqueda
-    data class Mensaje(val texto: String) : EstadoBusqueda
+    data class Mensaje(val texto: String, val esErrorConexion: Boolean = false) : EstadoBusqueda
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -105,7 +105,7 @@ class AmigosViewModel(
                                 EstadoBusqueda.Encontrada(resultado.persona)
                             }
                         ResultadoBusqueda.NoExiste -> EstadoBusqueda.Mensaje("No encontramos a nadie con el usuario @$usuario.")
-                        is ResultadoBusqueda.Error -> EstadoBusqueda.Mensaje(resultado.mensaje)
+                        is ResultadoBusqueda.Error -> EstadoBusqueda.Mensaje(resultado.mensaje, esErrorConexion = true)
                     }
                 }
             }

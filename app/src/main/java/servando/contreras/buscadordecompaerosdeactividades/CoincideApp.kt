@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import servando.contreras.buscadordecompaerosdeactividades.data.local.AmigosDePrueba
 import servando.contreras.buscadordecompaerosdeactividades.data.local.AppDatabase
 import servando.contreras.buscadordecompaerosdeactividades.data.local.AvisosLeidos
 import servando.contreras.buscadordecompaerosdeactividades.data.remote.AmigosSync
@@ -85,6 +86,7 @@ class CoincideApp : Application() {
         alcance.launch {
             ajustesRepositorioLocal.prepararAjustes()
             perfilRepositorioLocal.limpiarPerfilDeEjemplo()
+            AmigosDePrueba.asegurarParaTodosLosPerfiles(baseDeDatos)
         }
         var correoActivo: String? = null
         FirebaseAuth.getInstance().addAuthStateListener { auth ->

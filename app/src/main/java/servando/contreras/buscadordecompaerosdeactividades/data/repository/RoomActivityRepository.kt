@@ -39,6 +39,8 @@ private fun formatDateTime(millis: Long) = toLocalDateTime(millis).let {
 class RoomActivityRepository(private val database: AppDatabase) : ActivityRepository {
     private val activityDao = database.activityDao()
     private val requestDao = database.participationRequestDao()
+    private val userDao = database.userDao()
+    private val usuarioDao = database.usuarioDao()
 
     override fun activities(userId: Int?): Flow<List<ActivityItem>> =
         (if (userId == null) activityDao.observePublic() else activityDao.observeVisibleTo(userId))
@@ -61,7 +63,17 @@ class RoomActivityRepository(private val database: AppDatabase) : ActivityReposi
 
     override fun detail(id: Int, userId: Int?): Flow<ActivityItem?> =
         combine(activityDao.observeById(id), requestDao.observeStatus(id, userId)) { entity, status ->
-            entity?.toItem()?.copy(
+            if (entity == null) return@combine null
+            val creator = entity.creatorId?.let { userDao.findById(it) }
+            val creatorEmail = creator?.email?.trim()?.lowercase().orEmpty()
+            val localProfile = creatorEmail.takeIf { it.isNotBlank() }?.let { usuarioDao.buscarPorCorreo(it) }
+            // Para registros antiguos usamos el nickname como pista; el diálogo valida que el correo coincida.
+            val organizerUsername = entity.organizerUsername
+                .ifBlank { localProfile?.usuario.orEmpty() }
+                .ifBlank { creator?.nickname.orEmpty() }
+            entity.toItem().copy(
+                organizerEmail = creatorEmail,
+                organizerUsername = organizerUsername,
                 participation = when {
                     userId != null && entity.creatorId == userId -> ParticipationState.CREATOR
                     status == ParticipationStatus.ACCEPTED.name -> ParticipationState.PARTICIPANT
@@ -101,6 +113,11 @@ class RoomActivityRepository(private val database: AppDatabase) : ActivityReposi
         data: NewActivityData, organizer: String, creatorId: Int?, remoteId: String?
     ): Int {
         val dateTimeMillis = data.dateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val creator = creatorId?.let { userDao.findById(it) }
+        val creatorUsername = creator?.email?.trim()?.lowercase()
+            ?.let { usuarioDao.buscarPorCorreo(it)?.usuario }
+            ?.ifBlank { creator.nickname }
+            ?: creator?.nickname.orEmpty()
         return activityDao.insert(
             ActivityEntity(
                 title = data.title,
@@ -119,7 +136,8 @@ class RoomActivityRepository(private val database: AppDatabase) : ActivityReposi
                 isPublic = data.isPublic,
                 priceRange = data.priceRange,
                 imageUri = data.imageUri,
-                remoteId = remoteId
+                remoteId = remoteId,
+                organizerUsername = creatorUsername
             )
         ).toInt()
     }

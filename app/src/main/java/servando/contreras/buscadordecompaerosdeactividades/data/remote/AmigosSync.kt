@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import servando.contreras.buscadordecompaerosdeactividades.data.local.AmigosDePrueba
 import servando.contreras.buscadordecompaerosdeactividades.data.local.AppDatabase
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.AmistadEntity
 import servando.contreras.buscadordecompaerosdeactividades.data.local.entity.UserEntity
@@ -63,6 +64,8 @@ class AmigosSync(
     suspend fun publicarAmistad(a: Int, b: Int) {
         val personaA = userDao.findById(a) ?: return
         val personaB = userDao.findById(b) ?: return
+        // Los amigos de prueba viven solo en Room para no fallar las reglas de Firestore.
+        if (AmigosDePrueba.esCorreoDePrueba(personaA.email) || AmigosDePrueba.esCorreoDePrueba(personaB.email)) return
         val id = listOf(personaA.email, personaB.email).map { it.trim().lowercase() }.sorted().joinToString("|")
         val ref = firestore.collection(AMISTADES).document(id)
         val fila = amistadDao.entre(a, b)
@@ -152,6 +155,10 @@ class AmigosSync(
         if (snaps.none { it.metadata.isFromCache || it.metadata.hasPendingWrites() }) {
             amistadDao.todasDe(yo.id)
                 .filter { (it.deUsuarioId to it.paraUsuarioId) !in vistas }
+                .filterNot { fila ->
+                    val otroId = if (fila.deUsuarioId == yo.id) fila.paraUsuarioId else fila.deUsuarioId
+                    AmigosDePrueba.esCorreoDePrueba(userDao.findById(otroId)?.email)
+                }
                 .forEach { amistadDao.eliminar(it.id) }
         }
     }

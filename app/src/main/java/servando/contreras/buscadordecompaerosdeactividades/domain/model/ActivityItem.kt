@@ -20,5 +20,7 @@ data class ActivityItem(
     val participation: ParticipationState = ParticipationState.VISITOR,
     val imageUri: String? = null,
     val meetingPoint: MeetingPoint? = null,
-    val dateTimeMillis: Long = 0L
+    val dateTimeMillis: Long = 0L,
+    val organizerEmail: String = "",
+    val organizerUsername: String = ""
 )

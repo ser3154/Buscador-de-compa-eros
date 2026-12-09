@@ -242,7 +242,7 @@ class RoomIntegrationTest {
         }
 
         val migrated = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10)
+            .addMigrations(AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10, AppDatabase.MIGRATION_10_11)
             .allowMainThreadQueries()
             .build()
         try {
@@ -251,7 +251,12 @@ class RoomIntegrationTest {
             assertNotNull(act)
             assertEquals("Plan V8", act?.title)
             assertNull(act?.latitude)
+            assertEquals("", act?.organizerUsername)
             assertEquals(1, migrated.participationRequestDao().all().size)
+            // Verifica que detail() resuelve correo y pista de @usuario en actividades migradas.
+            val detail = RoomActivityRepository(migrated).detail(10, 2).first()
+            assertEquals("ana@v8.com", detail?.organizerEmail)
+            assertEquals("ana", detail?.organizerUsername)
             // Verifica que la tabla amistades quedó operable tras v9->v10.
             assertTrue(migrated.amistadDao().todasDe(1).isEmpty())
         } finally {

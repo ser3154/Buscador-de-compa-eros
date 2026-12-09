@@ -35,7 +35,8 @@ data class ActivityEntity(
     val imageUri: String? = null,
     val remoteId: String? = null,
     val latitude: Double? = null,
-    val longitude: Double? = null
+    val longitude: Double? = null,
+    @ColumnInfo(defaultValue = "''") val organizerUsername: String = ""
 )
 
 private val dateFormatter = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.forLanguageTag("es-ES"))
@@ -61,6 +62,7 @@ fun ActivityEntity.toItem(): ActivityItem {
         participation = ParticipationState.valueOf(participation),
         meetingPoint = if (latitude != null && longitude != null) MeetingPoint(latitude, longitude) else null,
         imageUri = imageUri,
-        dateTimeMillis = dateTimeMillis
+        dateTimeMillis = dateTimeMillis,
+        organizerUsername = organizerUsername
     )
 }

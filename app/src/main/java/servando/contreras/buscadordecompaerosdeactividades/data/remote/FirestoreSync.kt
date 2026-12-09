@@ -39,6 +39,7 @@ class FirestoreSync(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) {
     private val userDao = db.userDao()
+    private val usuarioDao = db.usuarioDao()
     private val activityDao = db.activityDao()
     private val requestDao = db.participationRequestDao()
     private var job: Job? = null
@@ -111,7 +112,8 @@ class FirestoreSync(
         for (d in actividades.values) {
             val creadorCorreo = d.getString("creatorEmail")?.trim()?.lowercase()
             val organizador = d.getString("organizerName").orEmpty()
-            val creadorId = creadorCorreo?.let { asegurarUsuario(it, organizador) }
+            val organizerUsername = d.getString("organizerUsername").orEmpty()
+            val creadorId = creadorCorreo?.let { asegurarUsuario(it, organizador, apodo = organizerUsername) }
             val existente = activityDao.findByRemoteId(d.id)
             val point = d.get("meetingPoint") as? GeoPoint
             val entidad = ActivityEntity(
@@ -139,7 +141,8 @@ class FirestoreSync(
                     d.getString("imageBase64"),
                     existente?.imageUri
                 ),
-                remoteId = d.id
+                remoteId = d.id,
+                organizerUsername = organizerUsername.ifBlank { existente?.organizerUsername.orEmpty() }
             )
             if (existente == null) activityDao.insert(entidad) else activityDao.update(entidad)
         }
@@ -293,7 +296,11 @@ class FirestoreSync(
     suspend fun publicarActividad(localId: Int) {
         val a = activityDao.findById(localId) ?: return
         val remoteId = a.remoteId ?: return
-        val creador = a.creatorId?.let { userDao.findById(it) }?.email ?: return
+        val creadorUser = a.creatorId?.let { userDao.findById(it) } ?: return
+        val creadorCorreo = creadorUser.email.trim().lowercase()
+        val organizerUsername = a.organizerUsername
+            .ifBlank { usuarioDao.buscarPorCorreo(creadorCorreo)?.usuario.orEmpty() }
+            .ifBlank { creadorUser.nickname }
         val datos = mutableMapOf<String, Any?>(
             "meetingPoint" to if (a.latitude != null && a.longitude != null) GeoPoint(a.latitude, a.longitude) else null,
             "title" to a.title,
@@ -303,9 +310,10 @@ class FirestoreSync(
             "place" to a.place,
             "distance" to a.distance,
             "organizerName" to a.organizerName,
+            "organizerUsername" to organizerUsername,
             "maxParticipants" to a.maxParticipants,
             "confirmed" to a.confirmed,
-            "creatorEmail" to creador.trim().lowercase(),
+            "creatorEmail" to creadorCorreo,
             "requiresApproval" to a.requiresApproval,
             "isPublic" to a.isPublic,
             "priceRange" to a.priceRange
