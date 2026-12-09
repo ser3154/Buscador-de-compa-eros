@@ -11,5 +11,4 @@ interface   AuthRepository {
     suspend fun login(email: String, password: String): AuthResult<AuthUser>
     suspend fun register(registration: AuthRegistration): AuthResult<AuthUser>
     suspend fun loginWithBiometric(): AuthResult<AuthUser>
-    suspend fun resetPassword(email: String, newPassword: String): AuthResult<Unit>
-}
+    suspend fun resetPassword(email: String): AuthResult<Unit>}

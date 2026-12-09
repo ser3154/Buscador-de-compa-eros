@@ -32,7 +32,7 @@ import servando.contreras.buscadordecompaerosdeactividades.data.local.dao.Activi
         AjustesEntity::class,
         NotificacionEntity::class
     ],
-    version = 6,
+    version = 8,
     exportSchema = false
 )
 @TypeConverters(Convertidores::class)

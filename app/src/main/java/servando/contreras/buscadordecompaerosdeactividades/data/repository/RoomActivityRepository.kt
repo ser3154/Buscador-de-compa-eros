@@ -111,8 +111,8 @@ class RoomActivityRepository(private val database: AppDatabase) : ActivityReposi
         }
     }
 
-    override suspend fun edit(activityId: Int, userId: Int, title: String, description: String, place: String) {
-        activityDao.edit(activityId, userId, title, description, place)
+    override suspend fun edit(activityId: Int, userId: Int, title: String, description: String, place: String): Boolean {
+        return activityDao.edit(activityId, userId, title, description, place) == 1
     }
 
     override suspend fun delete(activityId: Int, userId: Int) {
@@ -120,8 +120,14 @@ class RoomActivityRepository(private val database: AppDatabase) : ActivityReposi
     }
 
     override suspend fun create(data: NewActivityData, organizer: String, creatorId: Int?) {
+        createLocal(data, organizer, creatorId, remoteId = null)
+    }
+
+    suspend fun createLocal(
+        data: NewActivityData, organizer: String, creatorId: Int?, remoteId: String?
+    ): Int {
         val dateTimeMillis = data.dateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        activityDao.insert(
+        return activityDao.insert(
             ActivityEntity(
                 title = data.title,
                 category = data.category,
@@ -136,9 +142,10 @@ class RoomActivityRepository(private val database: AppDatabase) : ActivityReposi
                 requiresApproval = data.requiresApproval,
                 isPublic = data.isPublic,
                 priceRange = data.priceRange,
-                imageUri = data.imageUri
+                imageUri = data.imageUri,
+                remoteId = remoteId
             )
-        )
+        ).toInt()
     }
 
     override suspend fun requestParticipation(activityId: Int, requesterId: Int): RequestFeedback =

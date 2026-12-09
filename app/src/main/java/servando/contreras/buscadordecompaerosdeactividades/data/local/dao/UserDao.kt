@@ -19,4 +19,7 @@ interface UserDao {
 
     @Query("SELECT * FROM users WHERE id = :id LIMIT 1")
     suspend fun findById(id: Int): UserEntity?
+
+    @Query("UPDATE users SET fullName = :fullName, nickname = :nickname WHERE email = :email")
+    suspend fun updateNames(email: String, fullName: String, nickname: String)
 }

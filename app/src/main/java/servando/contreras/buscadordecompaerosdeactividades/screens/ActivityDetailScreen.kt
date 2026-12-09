@@ -1,5 +1,6 @@
 package servando.contreras.buscadordecompaerosdeactividades.screens
 
+import servando.contreras.buscadordecompaerosdeactividades.viewmodel.ActivityEditState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -42,6 +43,7 @@ import servando.contreras.buscadordecompaerosdeactividades.ui.theme.*
 @Composable
 fun ActivityDetailScreen(activity: ActivityItem?, onBack: () -> Unit,
     onJoin: () -> Unit, onLeave: () -> Unit, onDelete: () -> Unit,
+    editState: ActivityEditState, onResetEdit: () -> Unit,
     onEdit: (String, String, String) -> Unit) {
 
     Column(
@@ -66,15 +68,23 @@ fun ActivityDetailScreen(activity: ActivityItem?, onBack: () -> Unit,
         if (activity == null) {
             Text("Actividad no encontrada", fontSize = 16.sp, color = CoincideDark)
         } else {
-            ActivityDetailContent(activity, onJoin, onLeave, onDelete, onEdit)
+            ActivityDetailContent(activity, onJoin, onLeave, onDelete, editState, onResetEdit, onEdit)
         }
     }
 }
 @Composable
 private fun ActivityDetailContent(activity: ActivityItem, onJoin: () -> Unit, onLeave: () -> Unit,
-    onDelete: () -> Unit, onEdit: (String, String, String) -> Unit) {
+    onDelete: () -> Unit, editState: ActivityEditState, onResetEdit: () -> Unit,
+    onEdit: (String, String, String) -> Unit) {
 
     var editing by rememberSaveable { mutableStateOf(false) }
+    val saving = editState == ActivityEditState.Saving
+    LaunchedEffect(editState) {
+        if (editState == ActivityEditState.Saved) {
+            editing = false
+            onResetEdit()
+        }
+    }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showBiometric by remember { mutableStateOf(false) }
 
@@ -131,7 +141,7 @@ private fun ActivityDetailContent(activity: ActivityItem, onJoin: () -> Unit, on
             OutlineButton("Abandonar actividad", onClick = onLeave)
         }
         ParticipationState.CREATOR -> {
-            SoftButton("Editar actividad", onClick = { editing = true })
+            SoftButton("Editar actividad", onClick = { onResetEdit(); editing = true })
             Spacer(Modifier.height(12.dp))
             OutlineButton("Eliminar actividad", onClick = { showDeleteDialog = true })
         }
@@ -143,24 +153,26 @@ private fun ActivityDetailContent(activity: ActivityItem, onJoin: () -> Unit, on
         var description by rememberSaveable { mutableStateOf(activity.description) }
         var place by rememberSaveable { mutableStateOf(activity.place) }
         AlertDialog(
-            onDismissRequest = { editing = false },
+            onDismissRequest = { if (!saving) editing = false },
             title = { Text("Editar actividad") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    OutlinedTextField(title, { title = it }, label = { Text("Nombre") })
-                    OutlinedTextField(description, { description = it }, label = { Text("Descripción") })
-                    OutlinedTextField(place, { place = it }, label = { Text("Lugar") })
+                    OutlinedTextField(title, { title = it }, enabled = !saving, label = { Text("Nombre") })
+                    OutlinedTextField(description, { description = it }, enabled = !saving, label = { Text("Descripción") })
+                    OutlinedTextField(place, { place = it }, enabled = !saving, label = { Text("Lugar") })
+                    if (editState is ActivityEditState.Error) {
+                        Text(editState.message, color = MaterialTheme.colorScheme.error)
+                    }
                 }
             },
             confirmButton = {
-                TextButton(enabled = title.isNotBlank() && description.isNotBlank() && place.isNotBlank(),
+                TextButton(enabled = !saving && title.isNotBlank() && description.isNotBlank() && place.isNotBlank(),
                     onClick = {
                         onEdit(title.trim(), description.trim(), place.trim())
-                        editing = false
                     }
-                ) { Text("Guardar cambios") }
+                ) { Text(if (saving) "Guardando…" else "Guardar cambios") }
             },
-            dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancelar") } }
+            dismissButton = { TextButton(enabled = !saving, onClick = { editing = false }) { Text("Cancelar") } }
         )
     }
     if (showDeleteDialog) {

@@ -2,17 +2,21 @@ package servando.contreras.buscadordecompaerosdeactividades
 
 import android.app.Application
 import android.content.Context
+import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import servando.contreras.buscadordecompaerosdeactividades.data.local.AppDatabase
 import servando.contreras.buscadordecompaerosdeactividades.data.local.AvisosLeidos
+import servando.contreras.buscadordecompaerosdeactividades.data.remote.FirestoreSync
 import servando.contreras.buscadordecompaerosdeactividades.data.repository.CoincideRepositorio
+import servando.contreras.buscadordecompaerosdeactividades.data.repository.FirebaseAuthRepository
 import servando.contreras.buscadordecompaerosdeactividades.data.repository.MisActividadesRepositorio
 import servando.contreras.buscadordecompaerosdeactividades.data.repository.NotificacionesRepositorio
 import servando.contreras.buscadordecompaerosdeactividades.data.repository.RoomActivityRepository
 import servando.contreras.buscadordecompaerosdeactividades.data.repository.RoomAuthRepository
+import servando.contreras.buscadordecompaerosdeactividades.data.repository.SyncedActivityRepository
 import servando.contreras.buscadordecompaerosdeactividades.domain.repository.ActivityRepository
 import servando.contreras.buscadordecompaerosdeactividades.domain.repository.AjustesRepository
 import servando.contreras.buscadordecompaerosdeactividades.domain.repository.AuthRepository
@@ -30,8 +34,14 @@ class CoincideApp : Application() {
     private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val baseDeDatos by lazy { AppDatabase.get(this) }
 
-    val activityRepository: ActivityRepository by lazy { RoomActivityRepository(baseDeDatos) }
-    val authRepository: AuthRepository by lazy { RoomAuthRepository(this, baseDeDatos.userDao()) }
+    private val roomActivityRepository by lazy { RoomActivityRepository(baseDeDatos) }
+    val firestoreSync: FirestoreSync by lazy { FirestoreSync(this, baseDeDatos) }
+    val activityRepository: ActivityRepository by lazy {
+        SyncedActivityRepository(roomActivityRepository, firestoreSync)
+    }
+    val authRepository: AuthRepository by lazy {
+        FirebaseAuthRepository(this, baseDeDatos.userDao(), firestoreSync)
+    }
 
     private val repositorio: CoincideRepositorio by lazy { CoincideRepositorio(baseDeDatos) }
     val sessionRepository: SessionRepository get() = repositorio
@@ -52,6 +62,9 @@ class CoincideApp : Application() {
         super.onCreate()
         limpiarBaseDeDatosAnterior()
         alcance.launch { repositorio.prepararBaseDeDatos() }
+        FirebaseAuth.getInstance().addAuthStateListener { auth ->
+            if (auth.currentUser != null) firestoreSync.start(alcance) else firestoreSync.stop()
+        }
     }
 
     private fun limpiarBaseDeDatosAnterior() {

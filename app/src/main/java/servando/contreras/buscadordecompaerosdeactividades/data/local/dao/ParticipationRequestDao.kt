@@ -144,6 +144,12 @@ interface ParticipationRequestDao {
     @Query("SELECT fullName FROM users WHERE id = :userId")
     suspend fun findUserName(userId: Int): String?
 
+    @Query("SELECT * FROM participation_requests")
+    suspend fun all(): List<ParticipationRequestEntity>
+
+    @Query("UPDATE participation_requests SET status = :status, createdAtMillis = :createdAt WHERE id = :id")
+    suspend fun updateFromRemote(id: Int, status: String, createdAt: Long)
+
     @Transaction
     suspend fun requestParticipation(activityId: Int, requesterId: Int): RequestFeedback {
         val activity = findActivityById(activityId)
